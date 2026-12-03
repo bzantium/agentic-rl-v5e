@@ -355,7 +355,7 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   actor and LoRA, 13.80 GiB with the engine and its fixed 5 GiB KV pool (18,204 pages), peak
   14.08 GiB through `update_actor`. The run played 4 train games (the step's board and the next one, which
   the rollout starts ahead) and an initial eval of 16 games (`eval_every` does not skip the step-0
-  eval), 89,912 tokens in all. Wall time 27 min, nearly
+  eval), 112,068 tokens in all. Wall time 27 min, nearly
   all compiles: 12 model-step shapes and the decode loop at about 1.5 min each, then the train and
   eval steps; `update_actor` took 94 s with its compile. Once the shapes were compiled the rollout
   ran about 520 tok/s with 16 games in flight. With tcmalloc, host RSS grew about 1.5 GB per

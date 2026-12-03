@@ -18,3 +18,5 @@
 {"split": "eval", "policy_version": 0, "seed": 10000002, "group_id": 2, "pair_index": 1, "game_length": 23, "max_steps": 23, "won": false, "truncated": false, "hits": 4, "repeats": 0, "invalid": 4, "reward": -11.5}
 {"split": "train", "policy_version": 0, "seed": 43000001, "group_id": 1, "pair_index": 0, "game_length": 23, "max_steps": 23, "won": false, "truncated": false, "hits": 6, "repeats": 0, "invalid": 1, "reward": -6.5}
 {"split": "train", "policy_version": 0, "seed": 43000001, "group_id": 1, "pair_index": 1, "game_length": 23, "max_steps": 23, "won": false, "truncated": false, "hits": 6, "repeats": 1, "invalid": 0, "reward": -6.5}
+{"split": "train", "policy_version": 0, "seed": 43000002, "group_id": 2, "pair_index": 0, "game_length": 23, "max_steps": 23, "won": false, "truncated": false, "hits": 7, "repeats": 1, "invalid": 0, "reward": -5.5}
+{"split": "train", "policy_version": 0, "seed": 43000002, "group_id": 2, "pair_index": 1, "game_length": 23, "max_steps": 23, "won": false, "truncated": false, "hits": 4, "repeats": 0, "invalid": 0, "reward": -7.5}
