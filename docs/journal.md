@@ -448,3 +448,13 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   of step 0's rollout (21:43) to save the time; profile in results/raw/spd_v2_c64. Queue r3q
   replaces r3o at 32 in flight (decode buckets already compiled by the 24 runs): `spd_v2_c32`
   (3 steps), `spd_v2_c32_nopfx`, `spd_v2_c32_s4`. analysis/rollout_profile.py reads gen_calls.
+- Coordinator (21:45): KV capacity caps multi-turn concurrency; try rung (g), PLE off the chip
+  (4.38 GiB lookup-only table) and give the space to KV; log preemptions and KV occupancy.
+  Done so far: `rl/engine_stats.py` wraps the vanilla_v2 scheduler (prefill/decode/prefix-hit
+  tokens, preemptions, KV pages used per pool, host tier) into kv_stats.jsonl every 10 s, for
+  every vanilla_v2 run from `spd_v2_c32_nopfx` on. Found that vanilla_v2 already has a host-RAM
+  tier for evicted KV pages (`rollout_vanilla_v2_host_size_gib`, numpy pages), flag
+  `--v2_host_size_gib`: cheaper to try than moving PLE, no compile change. `probes/ple_host_bench.py`
+  times PLE row lookups with the table on the chip, in pinned host memory read inside jit, and
+  gathered by numpy. Queue r3r (after r3q, replaces r3p): the PLE bench, the vLLM (e2) retry,
+  then `spd_v2_c64_host10` (64 in flight, 5 GiB on chip + 10 GiB host tier).
