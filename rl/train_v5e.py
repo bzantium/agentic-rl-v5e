@@ -427,6 +427,11 @@ rl_engine = rl_engine_lib.RLEngine(
 events.log("rl_engine_ready")
 import gc
 gc.collect()
+try:  # hand freed heap pages (e.g. from vLLM's parallel warm-up compiles) back to the OS
+  import ctypes
+  ctypes.CDLL("libc.so.6").malloc_trim(0)
+except OSError:
+  pass
 events.log("after_gc")
 if args.free_shm:
   import shutil, subprocess

@@ -1,0 +1,14 @@
+2026-12-03T15:19:27Z avail=9513MiB pid=12285 VmRSS:35749M RssAnon:26112M RssFile:757M RssShmem:8880M  shm=9803M
+2026-12-03T15:20:27Z avail=9273MiB pid=12285 VmRSS:36069M RssAnon:26431M RssFile:757M RssShmem:8880M  shm=9803M
+2026-12-03T15:21:27Z avail=8997MiB pid=12285 VmRSS:36332M RssAnon:26694M RssFile:757M RssShmem:8880M  shm=9803M
+2026-12-03T15:22:27Z avail=8608MiB pid=12285 VmRSS:36722M RssAnon:27084M RssFile:757M RssShmem:8880M  shm=9803M
+2026-12-03T15:23:27Z avail=8490MiB pid=12285 VmRSS:36834M RssAnon:27196M RssFile:757M RssShmem:8880M  shm=9803M
+2026-12-03T15:24:27Z avail=8331MiB pid=12285 VmRSS:37003M RssAnon:27365M RssFile:757M RssShmem:8880M  shm=9803M
+2026-12-03T15:25:27Z avail=8324MiB pid=12285 VmRSS:37003M RssAnon:27365M RssFile:757M RssShmem:8880M  shm=9803M
+2026-12-03T15:26:59Z KILL avail=142MiB
+    PID   RSS CMD
+  12285 45563748 /content/rl/venv_latest/bin/python train_v5e.py --run_dir /content/rl/runs/e1e_naive_latest --num_steps 3 --batch_size 1 --num_generations 2 --eval_every 1000 --stop_after_steps 2 --donate_model 1 --timeshare naive --vllm_hbm_utilization 0.85
+    142 98336 /usr/bin/python3 /usr/local/bin/jupyter-server --debug --transport="ipc" --ip=172.28.0.12 --ServerApp.token= --port=9000 --FileContentsManager.root_dir=/ --FileContentsManager.allow_hidden=True --ServerApp.log_format="|%(levelname)s|%(message)s" --ServerApp.iopub_data_rate_limit=1e10 --MappingKernelManager.root_dir=/content
+    320 76904 /usr/bin/python3 -m colab_kernel_launcher -f /root/.local/share/jupyter/runtime/kernel-1a05a0e1-dfa9-4c68-9ed9-9222e3326259.json
+    112 57640 python3 /usr/local/bin/colab-fileshim.py
+2026-12-03T15:31:17Z avail=35612MiB pid=20340 VmRSS:396M RssAnon:212M RssFile:183M RssShmem:0M  shm=9803M

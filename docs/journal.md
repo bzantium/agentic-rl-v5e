@@ -203,3 +203,23 @@ path, XLA) + RssShmem 8.9 GiB (the mmapped /dev/shm checkpoint, the same pages a
   `gc.collect()` after the engine is built (`after_gc`), and `--free_shm 1` keeps the checkpoint
   only on disk (/content/rl/hf) once the actor and vLLM have loaded (run.sh restores /dev/shm for
   the next job). To use from the next (e) attempt on.
+
+### (e) on the latest stack, try 2: host RAM ran out at the first switch (15:26 UTC)
+
+Run e1e_naive_latest (donated train step, Tunix main, vLLM 0.34; records in
+results/raw/e1e_naive_latest_try2_host_oom/):
+- vLLM engine ready at 654 s (latest stack; 478 s on the pinned stack), HBM 13.67 GiB.
+- Step 0 rollout (1 board x 2 games): first generate call 83 s; all games done at 1,054 s.
+- At the first `switch:to_train` (vLLM weights to pinned host, actor base to the chip) the
+  trainer's RSS went from 37.0 to 45.6 GB and MemAvailable fell to 142 MiB; hostguard killed the
+  trainer at 15:26:59 and the VM survived. Before the switch: RssAnon 27.4 GB (of which 8.66 GB the
+  parked base), RssShmem 8.9 GB (the /dev/shm checkpoint), MemAvailable 8.3 GB: not enough for
+  vLLM's 8.66 GB weights to land on host while the base's host buffers are still held.
+- This is very likely what took the third runtime (r-b74890c5): it vanished about 25 s after the
+  same trainer loaded its actor, with no guard; the host OOM then takes the whole VM. The first
+  two losses still look like idle reclaim (no trainer running at the time of r-ae65372d's loss).
+- Host budget, one v5e-1 (47 GB): checkpoint in /dev/shm 9.8 + parked frozen base 8.7 + vLLM
+  weights parked during training 8.7 + about 18 GB of other anonymous memory in the trainer
+  (Python, vLLM's load path, warm-up compiles with 16 workers) = more than the host has.
+- Next attempt (queue_r3c, after E1v): `--free_shm 1` (checkpoint on disk only after load, frees
+  9.8 GB), gc + `malloc_trim` after the engine is built, 4 warm-up compile workers instead of 16.
