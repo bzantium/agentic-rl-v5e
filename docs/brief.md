@@ -138,3 +138,12 @@
   4. Title "Agentic RL on One 16 GB TPU Chip"; body voice "I".
   5. Repo name `agentic-rl-v5e` approved; private GitHub repo.
 - **Compute cap:** Colab TPU v5e-1 only, no unit cap (as long as Colab allows); units journaled.
+
+## Round 3 update (user decisions, 2026-12-03)
+
+- Latest releases instead of the recipe's pinned versions (vllm-tpu 0.34.0, Tunix main @ 9fab907).
+- Section 5 compares making Tunix's own engine fast (A: vanilla_v2, one shared copy, LoRA in the
+  forward) with giving vLLM one weight copy (B: e2, f). If both complete full training steps, the
+  main run is done with both (E3a, E3b: same config, seed, LoRA settings, data order), each with
+  E5's held-out eval; the faster runs first; checkpoints every 5 steps. Win-rate curves and step
+  times are reported side by side. Expected chip time is journaled before E3 starts.

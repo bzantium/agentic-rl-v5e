@@ -71,6 +71,9 @@ arg_parser.add_argument("--rollout_engine", default="vllm", choices=["vllm", "va
 arg_parser.add_argument("--donate_model", type=int, default=0,
                         help="1: donate the model to Tunix's jitted train step, so the frozen base is "
                              "aliased instead of copied (P4b: nnx.jit over the module needs ~18 GB).")
+arg_parser.add_argument("--split_step", type=int, default=0,
+                        help="1: jit Tunix's train step over split (frozen, rest) states; the frozen base "
+                             "is never rewritten, so a rollout engine can share its arrays (rl/split_step.py).")
 arg_parser.add_argument("--free_shm", type=int, default=0,
                         help="1: once the actor and vLLM have loaded, keep the checkpoint only on disk "
                              "(/content/rl/hf) and free the /dev/shm copy (about 9.8 GB of host RAM).")
@@ -407,6 +410,10 @@ if args.timeshare != "none":
   from tunix.generate import vllm_sampler as _vs
   _vs.VllmSampler.load_checkpoint = lambda self, w: events.log("vllm_initial_sync_skipped")
   events.log("actor_base_to_host")
+if args.split_step:
+  import split_step
+  from tunix.sft import peft_trainer as _pt_split
+  split_step.install(_pt_split, events)
 if args.donate_model:
   # Tunix's PeftTrainer jits its train step with nnx.jit(train_step, donate_argnames=("optimizer",
   # "grad_accumulator")) (tunix/sft/peft_trainer.py:677 at 9fab907). nnx.jit returns every module
