@@ -1,7 +1,7 @@
 """P6: Tunix's native engine (`vanilla_v2`: tunix/experimental/generate LLMEngine, continuous
 batching + paged KV) serving Gemma 4 E2B alone on one v5e chip, built directly on a Tunix model
 (one weight copy, the model the trainer would hold). Same prompt and lengths as P3 (vLLM), so the
-decode tok/s are comparable. With `lora`, the model gets the run's LoRA (r16) and the engine runs
+decode tok/s are comparable (EOS ignored, as P3 does). With `lora`, the model gets the run's LoRA (r16) and the engine runs
 the forward with LoRA applied (no merge).
 usage: python p6_vanilla_v2_alone.py <hbm_utilization> <max_model_len> [lora]
 env: MAX_NUM_SEQS (64), MAX_BATCHED (2048), CONC (1,8,16,24,64), TEMP (0.7)"""
@@ -32,14 +32,21 @@ if lora:
         rngs=nnx.Rngs(0), **model.get_model_input())
 out["load_s"] = round(time.time() - t, 1)
 tok = transformers.AutoTokenizer.from_pretrained(mid)
+# Like P3 (vLLM, ignore_eos=True): every request decodes max_tokens_to_generate, so tok/s compare
+# at the same lengths. vanilla_v2 always stops at the tokenizer's eos, so hide it from the engine.
+from tunix.generate import tokenizer_adapter
+class _NoEos(tokenizer_adapter.TokenizerAdapter):
+  def eos_id(self):
+    return None
+engine_tok = _NoEos(tok)
 rc = base_rollout.RolloutConfig(
     max_prompt_length=512, max_tokens_to_generate=2048, kv_cache_size=max_len, temperature=float(os.environ.get("TEMP", 0.7)), top_p=1.0, top_k=0,
-    return_logprobs=True, eos_tokens=[tok.eos_token_id],
+    return_logprobs=True, eos_tokens=[],
     rollout_vanilla_v2_hbm_utilization=util, rollout_vanilla_v2_max_num_seqs=out["max_num_seqs"],
     rollout_vanilla_v2_max_num_batched_tokens=out["max_batched"])
 t = time.time()
 with mesh:
-  ro = v2.VanillaRollout(model, tok, rc, mesh, max_len)
+  ro = v2.VanillaRollout(model, engine_tok, rc, mesh, max_len)
 out["init_s"] = round(time.time() - t, 1)
 s = jax.devices()[0].memory_stats(); out["hbm_in_use_GiB"] = round(s["bytes_in_use"] / GiB, 2)
 msgs = [{"role": "user", "content": "You are playing Plane Strike on a 6x6 board (A1..F6). " * 12 + "Think, then name one cell to strike."}]

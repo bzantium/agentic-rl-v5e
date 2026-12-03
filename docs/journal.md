@@ -303,3 +303,12 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   sensible reply. So neither sampling, the prompt nor the 12,544 length breaks it; left: more than
   one sequence per batch, or P6's engine sizes (64 sequences, 2,048 batched tokens, 512-token
   prefill chunks, 0.9 HBM). P6f tests those.
+- P6f (16:45-16:55): two identical greedy requests in one batch, and the P6 engine sizes (64
+  sequences, 2,048 batched tokens, 512-token chunks, 0.9 HBM, 12,544 max length), both give the
+  same correct tokens. The P6 "garbage" was my probe: it appended " (game i rep)" after the chat
+  template's generation prompt, i.e. into the model's own turn, so the model closed the turn at
+  once (`<turn|>`). P3 (vLLM) built prompts the same way but set `ignore_eos=True`, which hid it.
+  P6 now hides EOS from the engine too (every request decodes 2,048 tokens, as in P3) so the two
+  engines' tok/s compare at the same lengths. vanilla_v2 itself showed no correctness problem.
+- Queue r3h (on the runtime): P6 throughput (no LoRA, LoRA r16; concurrency 24, 64), then E1A at
+  1 board x 2 games, then the recipe's 8x8, both with `--rollout_engine vanilla_v2`.
