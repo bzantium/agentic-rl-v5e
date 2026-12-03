@@ -65,9 +65,14 @@ arg_parser.add_argument("--mesh", type=int, default=1, help="fsdp size; the reci
 arg_parser.add_argument("--actor_dtype", default="bf16", choices=["bf16", "fp32"])
 arg_parser.add_argument("--lora_rank", type=int, default=16, help="0 = full fine-tune (the recipe).")
 arg_parser.add_argument("--lora_alpha", type=float, default=32.0)
-arg_parser.add_argument("--rollout_engine", default="vllm", choices=["vllm", "vanilla"],
-                        help="vanilla: Tunix's own sampler; on the actor's mesh and dtype Tunix main holds one "
-                             "copy for actor and rollout (WeightPlacement.SHARED).")
+arg_parser.add_argument("--rollout_engine", default="vllm", choices=["vllm", "vanilla", "vanilla_v2"],
+                        help="vanilla_v2: Tunix's native engine (continuous batching, paged KV); with the "
+                             "v5e-fixes branch a LoRA actor on one chip shares its weights with it "
+                             "(WeightPlacement.SHARED). vanilla: the legacy sampler (superseded).")
+arg_parser.add_argument("--v2_hbm_utilization", type=float, default=0.9,
+                        help="vanilla_v2: fraction of HBM for weights + KV pool, like vLLM's.")
+arg_parser.add_argument("--v2_max_num_seqs", type=int, default=64)
+arg_parser.add_argument("--v2_max_batched_tokens", type=int, default=2048)
 arg_parser.add_argument("--donate_model", type=int, default=0,
                         help="1: donate the model to Tunix's jitted train step, so the frozen base is "
                              "aliased instead of copied (P4b: nnx.jit over the module needs ~18 GB).")
@@ -315,6 +320,10 @@ rollout_config = base_rollout.RolloutConfig(
     tensor_parallel_size=MESH_SHAPE[0] * MESH_SHAPE[1],
     data_parallel_size=1,
     rollout_vllm_max_num_seqs=args.vllm_max_num_seqs,
+    rollout_vanilla_v2_server_mode=True,  # the agent loop's concurrent games share one batch
+    rollout_vanilla_v2_hbm_utilization=args.v2_hbm_utilization,
+    rollout_vanilla_v2_max_num_seqs=args.v2_max_num_seqs,
+    rollout_vanilla_v2_max_num_batched_tokens=args.v2_max_batched_tokens,
     rollout_vllm_max_num_batched_tokens=args.vllm_max_batched_tokens,
     rollout_vllm_kwargs={
         "kv_cache_metrics": True,

@@ -1,0 +1,150 @@
+From e2fe6f11d1a6588684e802594004c98b89d07384 Mon Sep 17 00:00:00 2001
+From: bzantium <19511788+bzantium@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 01:27:42 +0900
+Subject: [PATCH 4/4] gemma4 vLLM mapping: match whole path elements, not
+ substrings
+
+`preprocess_src_state` picked the fused KV weight and the gate/up kernels
+with substring tests (`'attn.kv_einsum.w' in src_key`,
+`'mlp.gate_proj.kernel' in src_key`). A LoRA actor's state also has
+`attn.kv_einsum.w_lora_a`/`w_lora_b` and `mlp.gate_proj.kernel_lora_a`/
+`_lora_b`, which matched too: the LoRA B tensor was split along its first
+axis as if it were the stacked k/v weight and replaced the real
+`k_einsum.w`/`v_einsum.w`, and gate/up LoRA leaves overwrote the base
+kernels in the per-layer gate/up dictionaries. Syncing a Gemma 4 LoRA
+actor to vLLM then fails with `ShapeMismatchError: Cannot shrink
+dimension 1 for layers.0.attn.k_einsum.w: 2 -> 1`.
+
+Compare the last three path elements exactly; other leaves, LoRA
+included, pass through unchanged.
+
+Test: tests/models/gemma4/mapping_vllm_jax_test.py (the LoRA case fails
+before this change).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01AXAxju2VA7Zq9Rhrahbstg
+---
+ tests/models/gemma4/mapping_vllm_jax_test.py | 81 ++++++++++++++++++++
+ tunix/models/gemma4/mapping_vllm_jax.py      | 10 ++-
+ 2 files changed, 87 insertions(+), 4 deletions(-)
+ create mode 100644 tests/models/gemma4/mapping_vllm_jax_test.py
+
+diff --git a/tests/models/gemma4/mapping_vllm_jax_test.py b/tests/models/gemma4/mapping_vllm_jax_test.py
+new file mode 100644
+index 00000000..1d36b114
+--- /dev/null
++++ b/tests/models/gemma4/mapping_vllm_jax_test.py
+@@ -0,0 +1,81 @@
++# Copyright 2026 Google LLC
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#     https://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++
++"""Tests for the Gemma 4 to vLLM weight preprocessing."""
++
++from absl.testing import absltest
++from flax import nnx
++import jax.numpy as jnp
++import numpy as np
++from tunix.models.gemma4 import mapping_vllm_jax
++
++
++def _shapes(state):
++  return {
++      '.'.join(map(str, path)): tuple(v.value.shape)
++      for path, v in state.flat_state()
++  }
++
++
++class PreprocessSrcStateTest(absltest.TestCase):
++
++  def test_splits_kv_and_fuses_gate_up(self):
++    kv = jnp.stack([jnp.zeros((1, 8, 4)), jnp.ones((1, 8, 4))])
++    state = nnx.State.from_flat_path([
++        (('layers', 0, 'attn', 'kv_einsum', 'w'), nnx.Param(kv)),
++        (('layers', 0, 'mlp', 'gate_proj', 'kernel'),
++         nnx.Param(jnp.zeros((8, 6)))),
++        (('layers', 0, 'mlp', 'up_proj', 'kernel'),
++         nnx.Param(jnp.ones((8, 6)))),
++    ])
++    out = mapping_vllm_jax.preprocess_src_state(state)
++    self.assertEqual(_shapes(out), {
++        'layers.0.attn.k_einsum.w': (1, 8, 4),
++        'layers.0.attn.v_einsum.w': (1, 8, 4),
++        'layers.0.mlp.gate_up_proj.kernel': (8, 12),
++    })
++    flat = dict(out.flat_state())
++    np.testing.assert_array_equal(
++        flat[('layers', 0, 'attn', 'v_einsum', 'w')].value, kv[1])
++
++  def test_lora_leaves_are_not_treated_as_base_weights(self):
++    kv = jnp.ones((2, 1, 8, 4))
++    gate = jnp.ones((8, 6))
++    state = nnx.State.from_flat_path([
++        (('layers', 0, 'attn', 'kv_einsum', 'w'), nnx.Param(kv)),
++        (('layers', 0, 'attn', 'kv_einsum', 'w_lora_a'),
++         nnx.LoRAParam(jnp.zeros((8, 16)))),
++        (('layers', 0, 'attn', 'kv_einsum', 'w_lora_b'),
++         nnx.LoRAParam(jnp.zeros((16, 2, 1, 4)))),
++        (('layers', 0, 'mlp', 'gate_proj', 'kernel'), nnx.Param(gate)),
++        (('layers', 0, 'mlp', 'gate_proj', 'kernel_lora_a'),
++         nnx.LoRAParam(jnp.zeros((8, 16)))),
++        (('layers', 0, 'mlp', 'up_proj', 'kernel'), nnx.Param(gate)),
++        (('layers', 0, 'mlp', 'up_proj', 'kernel_lora_b'),
++         nnx.LoRAParam(jnp.zeros((16, 6)))),
++    ])
++    out = mapping_vllm_jax.preprocess_src_state(state)
++    self.assertEqual(_shapes(out), {
++        'layers.0.attn.k_einsum.w': (1, 8, 4),
++        'layers.0.attn.v_einsum.w': (1, 8, 4),
++        'layers.0.attn.kv_einsum.w_lora_a': (8, 16),
++        'layers.0.attn.kv_einsum.w_lora_b': (16, 2, 1, 4),
++        'layers.0.mlp.gate_up_proj.kernel': (8, 12),
++        'layers.0.mlp.gate_proj.kernel_lora_a': (8, 16),
++        'layers.0.mlp.up_proj.kernel_lora_b': (16, 6),
++    })
++
++
++if __name__ == '__main__':
++  absltest.main()
+diff --git a/tunix/models/gemma4/mapping_vllm_jax.py b/tunix/models/gemma4/mapping_vllm_jax.py
+index 0cb955ea..cf2575ce 100644
+--- a/tunix/models/gemma4/mapping_vllm_jax.py
++++ b/tunix/models/gemma4/mapping_vllm_jax.py
+@@ -169,8 +169,10 @@ def preprocess_src_state(src_state: Any, tp_size: int = 1) -> Any:
+   layers_up = {}
+ 
+   for keys, param in src_state.flat_state():
+-    src_key = '.'.join(str(k) for k in keys)
+-    if 'attn.kv_einsum.w' in src_key:
++    # Match whole path elements: a substring test would also match LoRA
++    # leaves such as `attn.kv_einsum.w_lora_b` or `mlp.gate_proj.kernel_lora_a`.
++    suffix = tuple(str(k) for k in keys[-3:])
++    if suffix == ('attn', 'kv_einsum', 'w'):
+       val = param.value if hasattr(param, 'value') else param
+       new_flat_state.append(
+           (keys[:-2] + ('k_einsum', 'w'), _wrap_like(param, val[0]))
+@@ -178,9 +180,9 @@ def preprocess_src_state(src_state: Any, tp_size: int = 1) -> Any:
+       new_flat_state.append(
+           (keys[:-2] + ('v_einsum', 'w'), _wrap_like(param, val[1]))
+       )
+-    elif 'mlp.gate_proj.kernel' in src_key:
++    elif suffix == ('mlp', 'gate_proj', 'kernel'):
+       layers_gate[keys[1]] = (keys, param)
+-    elif 'mlp.up_proj.kernel' in src_key:
++    elif suffix == ('mlp', 'up_proj', 'kernel'):
+       layers_up[keys[1]] = (keys, param)
+     else:
+       new_flat_state.append((keys, param))
+-- 
+2.34.1
+

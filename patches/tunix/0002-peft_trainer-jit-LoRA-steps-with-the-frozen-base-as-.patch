@@ -1,7 +1,7 @@
 From fcafb7aab40adf8cfaef38545009c312905d8c29 Mon Sep 17 00:00:00 2001
 From: bzantium <19511788+bzantium@users.noreply.github.com>
 Date: Fri, 4 Dec 2026 01:15:08 +0900
-Subject: [PATCH 2/2] peft_trainer: jit LoRA steps with the frozen base as
+Subject: [PATCH 2/4] peft_trainer: jit LoRA steps with the frozen base as
  input only
 
 `jit_train_and_eval_step` jits the train step with `nnx.jit` over the

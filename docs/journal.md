@@ -279,3 +279,16 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
 - P6 first numbers after fix 0001: concurrency 24, first call 446.8 s (compiles included), and
   only 88 tokens generated in total (3.7 per request): outputs look truncated or wrong. Diagnosing
   with sample texts at concurrency 2 before measuring throughput.
+- P6d (16:20-16:26): greedy (top_k 1), one short chat prompt, max length 1024. Tunix's legacy
+  sampler, vanilla_v2 with Tunix's pure-JAX paged attention, and vanilla_v2 with the Tokamax kernel
+  give the same 24 tokens ("Here are three colors of the rainbow: **Red, Orange, and Blue**...").
+  So the forward is right in that setting; P6's 3-4 token replies (`<turn|><turn|>\n<eos>`) come
+  from something P6 had and P6d did not: sampling at temperature 0.7 with `top_k=0` (the run's
+  setting), the long prompt, or the 12,544-token / 64-sequence engine. P6e isolates them, after a
+  TPU test of the Tokamax kernel against the JAX path at Gemma 4 E2B's layer shapes.
+- Fix 0003 (U10): a LoRA actor shares its weights with vanilla_v2 when the shardings already match
+  (one chip) instead of loading a second copy; unit test passes, chip check pending.
+- Fix 0004 (U1, coordinator request): exact path match in the Gemma 4 vLLM mapping; unit test
+  fails before, passes after. PR ready.
+- rl/train_v5e.py: `--rollout_engine vanilla_v2` with server mode (the agent loop's concurrent
+  games share one batch), `--v2_hbm_utilization`, `--v2_max_num_seqs`, `--v2_max_batched_tokens`.

@@ -18,6 +18,8 @@ Nothing pushed or filed.
 |---|---|---|---|
 | 0001 paged_attention: leave out_dtype to Tokamax when it is the query dtype | 854211ad | U8 | PR ready |
 | 0002 peft_trainer: jit LoRA steps with the frozen base as input only | fcafb7aa | U6 | PR ready |
+| 0003 rl_cluster: share a LoRA actor's weights with a colocated vanilla_v2 rollout | 9e3f7ccd | U10 | unit test passes; chip check pending |
+| 0004 gemma4 vLLM mapping: match whole path elements, not substrings | e2fe6f11 | U1 | PR ready |
 
 ## U1. Tunix: Gemma 4 vLLM mapping splits LoRA tensors as if they were the fused kv weight
 
@@ -41,8 +43,11 @@ Nothing pushed or filed.
   `layers.0.attn.v_einsum.w (2, 1, 256)`: the LoRA B tensor (16, 2, 1, 256) was split as the kv
   weight and its pieces replaced the real k/v weights (which should be (1, 1536, 256)); the base
   weight and LoRA A are gone from the output.
-- **Proposed fix:** PR: compare the final path elements (`keys[-2:] == ('kv_einsum', 'w')`,
-  `keys[-2:] == ('gate_proj', 'kernel')`) instead of substrings, and filter LoRA leaves in
+- **Fix (branch commit e2fe6f11, PR ready):** `preprocess_src_state` compares the last three path
+  elements exactly (`('attn', 'kv_einsum', 'w')`, `('mlp', 'gate_proj', 'kernel')`,
+  `('mlp', 'up_proj', 'kernel')`); other leaves, LoRA included, pass through. Test:
+  `tests/models/gemma4/mapping_vllm_jax_test.py` (2 tests; the LoRA one fails on 9fab907 and
+  passes with the fix, CPU on the runtime). Left for a follow-up (U3): filtering LoRA leaves in
   `VllmRollout.__init__` when the mapping has no LoRA entries.
 
 ## U2. Tunix: `offload_to_cpu=True` does not cover the vLLM rollout
@@ -154,6 +159,26 @@ Nothing pushed or filed.
 - **Proposed fix:** issue + PR: annotate `out_dtype` as `jax.typing.DTypeLike | None` in the
   batched RPA op signatures (Tokamax's adapter already maps DTypeLike to a serializable type), or
   catch serialization errors in the cache-miss log line.
+
+## U10. Tunix: a LoRA actor always gets a second model copy with vanilla_v2
+
+- **Project:** google/tunix main @ 9fab907
+- **Observed:** `RLCluster._get_weight_placement` (tunix/rl/rl_cluster.py:337-343) returns
+  `WeightPlacement.SEPARATE` for any LoRA actor with `rollout_engine="vanilla_v2"`, so the rollout
+  loads its own full copy of the model (`_load_model` reshards onto the ('dp', 'tp') rollout mesh).
+  The reason is sound for SWAPPED (swapping donates the frozen base the reference shares), but on
+  one device the actor's weights already have the rollout's shardings, and the second copy of
+  Gemma 4 E2B (8.7 GB) does not fit a 16 GB v5e chip next to a KV pool.
+- **Expected:** when the shardings already match, the rollout runs the actor's own arrays (LoRA in
+  the forward pass; the model runner already accepts LoRA-only updates, model_runner.py:510-521).
+- **Fix (branch commit 9e3f7ccd):** SHARED when every actor param's sharding is equivalent to the
+  sharding the vanilla_v2 rollout mesh would give it; otherwise SEPARATE as before. Training then
+  frees only the KV cache, and `sync_weights` sends LoRA params. Needs U6's fix so the train step
+  keeps the frozen arrays. Test: `tests/rl/rl_cluster_test.py::
+  test_colocated_vanilla_v2_lora_on_one_device_shares_weights` (placement SHARED, rollout leaves are
+  the actor's arrays, release frees no weights, reference intact); the rest of the file still
+  passes on CPU (2 failures there are absl flag parsing under pytest, unrelated).
+- **Status:** unit test passes; PR ready once a full training step runs on the chip with it.
 
 ## Not bugs (kept as notes)
 
