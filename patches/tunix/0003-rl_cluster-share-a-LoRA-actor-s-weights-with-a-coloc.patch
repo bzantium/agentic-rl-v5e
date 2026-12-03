@@ -1,7 +1,7 @@
 From 9e3f7ccd08a99e23126e0fe7fa1f5a7014f0947b Mon Sep 17 00:00:00 2001
 From: bzantium <19511788+bzantium@users.noreply.github.com>
 Date: Fri, 4 Dec 2026 01:21:46 +0900
-Subject: [PATCH 3/4] rl_cluster: share a LoRA actor's weights with a colocated
+Subject: [PATCH 3/5] rl_cluster: share a LoRA actor's weights with a colocated
  vanilla_v2 rollout
 
 A LoRA actor with the `vanilla_v2` rollout always got

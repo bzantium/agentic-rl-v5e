@@ -337,3 +337,16 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   RL engine was ready 1.3 s after `before_rl_engine` (28 s into the run), HBM 8.71 GiB before
   (actor, one copy) and 14.17 GiB after (+5.46 GiB KV pool, no second weight copy: placement
   SHARED).
+- E1A small, first try (17:55-18:09): killed by hostguard (host MemAvailable under 3 GiB) before
+  the step finished. The rollout ran at 0.6-0.9 tok/s: 581 tokens in 680 s. Every new step shape
+  compiled (8 compiles, about 90 s each: token buckets 1, 2, 8, 64, 128, 256, 512 and the decode
+  loop), and host RSS grew about 2.6 GB per compile, from 11 GB to 34 GB. The persistent cache did
+  not help because the KV page count is part of every compiled shape and it changes per run
+  (19,561 here, 19,237 in the 8x8 run, 19,884 and 20,084 in P6): the budget subtracts the HBM in
+  use at start. E1A 8x8 started 18:09 hit the same pattern (new cache entries, RSS 11 to 23 GB in
+  5 min); I stopped it at 18:16.
+- Fix 0005 on the Tunix branch (U11): `rollout_vanilla_v2_device_size_gib` pins the KV size, so the
+  shapes and cache keys repeat. `--v2_device_size_gib 5.0` in the trainer (the util-0.9 pool was
+  5.46 GiB). Queue r3j (18:20): E1A small then 8x8 with the fixed pool, `--free_shm 1` (9.6 GB of
+  host RAM back), and tcmalloc preloaded to test whether the per-compile RSS growth is glibc heap
+  retention.

@@ -1,7 +1,7 @@
 From e2fe6f11d1a6588684e802594004c98b89d07384 Mon Sep 17 00:00:00 2001
 From: bzantium <19511788+bzantium@users.noreply.github.com>
 Date: Fri, 4 Dec 2026 01:27:42 +0900
-Subject: [PATCH 4/4] gemma4 vLLM mapping: match whole path elements, not
+Subject: [PATCH 4/5] gemma4 vLLM mapping: match whole path elements, not
  substrings
 
 `preprocess_src_state` picked the fused KV weight and the gate/up kernels

@@ -69,6 +69,10 @@ arg_parser.add_argument("--rollout_engine", default="vllm", choices=["vllm", "va
                         help="vanilla_v2: Tunix's native engine (continuous batching, paged KV); with the "
                              "v5e-fixes branch a LoRA actor on one chip shares its weights with it "
                              "(WeightPlacement.SHARED). vanilla: the legacy sampler (superseded).")
+arg_parser.add_argument("--v2_device_size_gib", type=float, default=0.0,
+                        help="vanilla_v2: fixed KV cache GiB (Tunix patch 0005); 0 sizes it from "
+                             "--v2_hbm_utilization. A fixed size keeps the compiled shapes, and so the "
+                             "persistent compilation cache, the same across runs.")
 arg_parser.add_argument("--v2_hbm_utilization", type=float, default=0.9,
                         help="vanilla_v2: fraction of HBM for weights + KV pool, like vLLM's.")
 arg_parser.add_argument("--v2_max_num_seqs", type=int, default=64)
@@ -324,6 +328,7 @@ rollout_config = base_rollout.RolloutConfig(
     rollout_vllm_max_num_seqs=args.vllm_max_num_seqs,
     rollout_vanilla_v2_server_mode=True,  # the agent loop's concurrent games share one batch
     rollout_vanilla_v2_hbm_utilization=args.v2_hbm_utilization,
+    rollout_vanilla_v2_device_size_gib=args.v2_device_size_gib,
     rollout_vanilla_v2_max_num_seqs=args.v2_max_num_seqs,
     rollout_vanilla_v2_max_num_batched_tokens=args.v2_max_batched_tokens,
     rollout_vanilla_v2_num_scheduler_steps=args.v2_num_scheduler_steps,

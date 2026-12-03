@@ -4,7 +4,7 @@ batching + paged KV) serving Gemma 4 E2B alone on one v5e chip, built directly o
 decode tok/s are comparable (EOS ignored, as P3 does). With `lora`, the model gets the run's LoRA (r16) and the engine runs
 the forward with LoRA applied (no merge).
 usage: python p6_vanilla_v2_alone.py <hbm_utilization> <max_model_len> [lora]
-env: MAX_NUM_SEQS (64), MAX_BATCHED (2048), CONC (1,8,16,24,64), TEMP (0.7), NSTEPS (1: forward passes per engine step)"""
+env: MAX_NUM_SEQS (64), MAX_BATCHED (2048), CONC (1,8,16,24,64), TEMP (0.7), NSTEPS (1: forward passes per engine step), REPS (3)"""
 import json, os, sys, time
 import jax, jax.numpy as jnp, huggingface_hub, transformers
 from flax import nnx
@@ -55,7 +55,7 @@ msgs = [{"role": "user", "content": "You are playing Plane Strike on a 6x6 board
 prompt = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
 runs = []
 for n in [int(x) for x in os.environ.get("CONC", "1,8,16,24,64").split(",")]:
-  for rep in range(2):
+  for rep in range(int(os.environ.get("REPS", 3))):
     t = time.time()
     with mesh:
       res = ro.generate([prompt + f" (game {i} {rep})" for i in range(n)], rc)

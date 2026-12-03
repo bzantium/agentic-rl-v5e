@@ -20,6 +20,7 @@ Nothing pushed or filed.
 | 0002 peft_trainer: jit LoRA steps with the frozen base as input only | fcafb7aa | U6 | PR ready |
 | 0003 rl_cluster: share a LoRA actor's weights with a colocated vanilla_v2 rollout | 9e3f7ccd | U10 | unit test passes; chip check pending |
 | 0004 gemma4 vLLM mapping: match whole path elements, not substrings | e2fe6f11 | U1 | PR ready |
+| 0005 vanilla_v2: optional fixed KV cache size per device | 3ab5fd3d | U11 | unit test passes; chip check pending |
 
 ## U1. Tunix: Gemma 4 vLLM mapping splits LoRA tensors as if they were the fused kv weight
 
@@ -179,6 +180,30 @@ Nothing pushed or filed.
   the actor's arrays, release frees no weights, reference intact); the rest of the file still
   passes on CPU (2 failures there are absl flag parsing under pytest, unrelated).
 - **Status:** unit test passes; PR ready once a full training step runs on the chip with it.
+
+## U11. Tunix: vanilla_v2 recompiles every step shape in every run (KV page count varies)
+
+- **Project:** google/tunix main @ 9fab907
+- **Observed:** `utils.resolve_max_device_size_gib` (tunix/experimental/generate/utils.py:70-133)
+  budgets the KV cache as `int(bytes_limit * hbm_utilization) - bytes_in_use`. `bytes_in_use` at
+  engine start differs by a few hundred MB between runs, so the number of KV pages differs too:
+  19,561, 19,237, 19,884 and 20,084 pages in four runs here with the same config. The page count is
+  a dimension of the donated cache in every jitted `_model_step_fn` and `_decode_loop_fn`, so every
+  persistent compilation cache key changes and nothing is reused across runs. On a v5e-1 with
+  Gemma 4 E2B each step shape (one per power-of-2 token bucket, plus the decode loop) takes about
+  90 s to compile, so every run pays several minutes of compiles at each new batch shape.
+- **Expected:** a way to pin the KV size, like vLLM's `kv_cache_memory_bytes`, so a repeated run
+  hits the cache.
+- **Fix (branch commit 3ab5fd3d):** `RolloutConfig.rollout_vanilla_v2_device_size_gib` (default
+  0.0, off); when positive it is the per-device KV size and the utilization budget is skipped. The
+  dist_rl constructor goldens gain the field. Test:
+  `tests/experimental/generate/utils_test.py::
+  test_to_cache_config_fixed_device_size_skips_hbm_utilization` (fails before the change, the
+  file's 78 tests pass after it, CPU).
+- **Minimal repro:** start two `VanillaRollout`s with the same config in two processes with
+  `JAX_COMPILATION_CACHE_DIR` set; the second recompiles every step (new `jit__model_step_fn-*`
+  cache files, and the `kv_cache` shape in the Tokamax autotuning log lines differs).
+- **Status:** unit test passes; chip check (a second run that hits the cache) pending.
 
 ## Not bugs (kept as notes)
 
