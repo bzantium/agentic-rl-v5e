@@ -1,4 +1,4 @@
-From 9e3f7ccd08a99e23126e0fe7fa1f5a7014f0947b Mon Sep 17 00:00:00 2001
+From f1bff0dd890a8e9fc17461cebc830a3c214da829 Mon Sep 17 00:00:00 2001
 From: bzantium <19511788+bzantium@users.noreply.github.com>
 Date: Fri, 4 Dec 2026 01:21:46 +0900
 Subject: [PATCH 3/6] rl_cluster: share a LoRA actor's weights with a colocated
@@ -21,20 +21,73 @@ keep SEPARATE.
 Sharing relies on the train step leaving the frozen base arrays in place
 (previous commit).
 
-Test: `test_colocated_vanilla_v2_lora_on_one_device_shares_weights`.
+With shared weights there is no `sync_weights` (the learners skip it when
+the actor and rollout share weights), so nothing told the engine its
+weights changed: prefix-cached KV computed under the previous policy was
+reused after the optimizer step. `update_actor` now discards the
+rollout's KV (`reinitialize_cache`: prefix cache cleared, requests in
+flight re-prefill) whenever the optimizer stepped and the placement is
+SHARED. That the reset makes generation use the new weights is covered by
+the existing `test_reinitialize_cache_discards_stale_kv_after_in_place_weight_change`
+(sampler and VanillaRollout).
+
+Test: `test_colocated_vanilla_v2_lora_on_one_device_shares_weights`, which
+also checks the KV reset after an update that steps the optimizer and no
+reset after one that does not.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01AXAxju2VA7Zq9Rhrahbstg
 ---
- tests/rl/rl_cluster_test.py | 74 +++++++++++++++++++++++++++++++++++++
- tunix/rl/rl_cluster.py      | 37 ++++++++++++++++---
- 2 files changed, 105 insertions(+), 6 deletions(-)
+ .../rollout/vanilla_rollout_test.py           | 29 ++++++
+ tests/rl/rl_cluster_test.py                   | 94 +++++++++++++++++++
+ tunix/rl/rl_cluster.py                        | 55 +++++++++--
+ 3 files changed, 172 insertions(+), 6 deletions(-)
 
+diff --git a/tests/experimental/rollout/vanilla_rollout_test.py b/tests/experimental/rollout/vanilla_rollout_test.py
+index 393749b7..19e1feb0 100644
+--- a/tests/experimental/rollout/vanilla_rollout_test.py
++++ b/tests/experimental/rollout/vanilla_rollout_test.py
+@@ -188,6 +188,35 @@ class VanillaRolloutTest(parameterized.TestCase):
+         _expected_tokens(list(range(1, 10)), offset=1.0),
+     )
+ 
++  @parameterized.parameters(False, True)
++  def test_shared_model_updated_by_its_owner_needs_cache_reset(
++      self, server_mode
++  ):
++    # The rollout runs the caller's module (RLEngine's SHARED placement): an
++    # optimizer step that updates that module (nnx.update) reaches the
++    # rollout, but its prefix cache still holds KV from the old weights
++    # until reinitialize_cache.
++    model = testing_utils.PagedSumTransformer()
++    rollout = self.make_rollout(server_mode, transformer=model)
++    prompt = [' '.join(str(i) for i in range(1, 10))]
++    before = rollout.generate(prompt, _rollout_config())
++    self.assertEqual(
++        before.tokens[0].tolist(), _expected_tokens(list(range(1, 10)))
++    )
++
++    nnx.update(
++        model,
++        nnx.variables(testing_utils.PagedSumTransformer(offset=1.0), nnx.Param),
++    )
++    self.assertEqual(rollout.model().offset.value, jnp.float32(1.0))
++    stale = rollout.generate(prompt, _rollout_config())
++    rollout.reinitialize_cache()
++    fresh = rollout.generate(prompt, _rollout_config())
++
++    expected = _expected_tokens(list(range(1, 10)), offset=1.0)
++    self.assertNotEqual(stale.tokens[0].tolist(), expected)
++    self.assertEqual(fresh.tokens[0].tolist(), expected)
++
+   @parameterized.parameters(0.0, -0.1, 1.5)
+   def test_invalid_rollout_hbm_utilization_raises(self, hbm_utilization):
+     with self.assertRaisesRegex(
 diff --git a/tests/rl/rl_cluster_test.py b/tests/rl/rl_cluster_test.py
-index cd74c348..ca7d2d81 100644
+index cd74c348..104d70d6 100644
 --- a/tests/rl/rl_cluster_test.py
 +++ b/tests/rl/rl_cluster_test.py
-@@ -1587,6 +1587,80 @@ class RlEngineTest(parameterized.TestCase):
+@@ -1587,6 +1587,100 @@ class RlEngineTest(parameterized.TestCase):
      self.assertTrue(all(not x.is_deleted() for x in ref_leaves))
  
  
@@ -102,6 +155,26 @@ index cd74c348..ca7d2d81 100644
 +    for actor_leaf, rollout_leaf in zip(actor_leaves, rollout_leaves):
 +      self.assertIs(actor_leaf, rollout_leaf)
 +
++    # No sync_weights runs with shared weights, so the engine's cached KV
++    # (prefix cache, requests in flight) must be discarded whenever an
++    # optimizer step changes them, and only then.
++    def train(steps):
++      def fake_train(*args, **kwargs):
++        del args, kwargs
++        rl_engine.actor_trainer._train_steps += steps
++      return fake_train
++
++    with mock.patch.object(
++        rl_engine.actor_trainer, 'train', side_effect=train(0)
++    ):
++      rl_engine.update_actor([], None, release_rollout=False)
++    rollout_instance.reinitialize_cache.assert_not_called()
++    with mock.patch.object(
++        rl_engine.actor_trainer, 'train', side_effect=train(1)
++    ):
++      rl_engine.update_actor([], None, release_rollout=False)
++    rollout_instance.reinitialize_cache.assert_called_once_with()
++
 +    # Training releases only the KV cache; the weights stay.
 +    rl_engine.release_rollout_for_training()
 +    rollout_instance.release_for_training.assert_called_once_with(
@@ -116,7 +189,7 @@ index cd74c348..ca7d2d81 100644
    """Explicit token rows through RLEngine.generate and VllmRollout.generate."""
  
 diff --git a/tunix/rl/rl_cluster.py b/tunix/rl/rl_cluster.py
-index ae8b8dbd..d1128a15 100644
+index ae8b8dbd..50e84f35 100644
 --- a/tunix/rl/rl_cluster.py
 +++ b/tunix/rl/rl_cluster.py
 @@ -305,7 +305,8 @@ class RLEngine:
@@ -177,6 +250,38 @@ index ae8b8dbd..d1128a15 100644
    def _restore_resharded_rollout_weights(self) -> None:
      """Reshards shared weights from `actor_trainer.model` back to `rollout` in place."""
      self._anchor_policy_state = rl_utils.put_params_on_memory_kind(
+@@ -1112,6 +1137,7 @@ class RLEngine:
+     if release_rollout:
+       self.release_rollout_for_training()
+ 
++    train_steps_before = self.actor_trainer.train_steps
+     with _profile_scope(
+         self, Role.ACTOR, future_output=self.actor_trainer.model
+     ):
+@@ -1120,6 +1146,23 @@ class RLEngine:
+         with self._perf.span_group("actor_training"):
+           self.actor_trainer.train(train_ds, eval_ds, skip_jit)
+         self._maybe_offload_model_to_cpu(self.actor_trainer.model, Role.ACTOR)
++    if self.actor_trainer.train_steps != train_steps_before:
++      self._on_actor_weights_changed()
++
++  def _on_actor_weights_changed(self) -> None:
++    """Discards rollout KV computed with weights the optimizer just replaced.
++
++    With `WeightPlacement.SHARED` the rollout runs the actor's own arrays, so
++    there is no `sync_weights` (learners skip it when the models share
++    weights) and nothing else tells the engine its weights changed: cached
++    prefixes (and the KV of any request in flight) would still hold keys and
++    values from the previous policy. Requests in flight re-prefill.
++    """
++    if self._weight_placement is not WeightPlacement.SHARED:
++      return
++    reinitialize_cache = getattr(self.rollout, "reinitialize_cache", None)
++    if reinitialize_cache is not None and not self._rollout_released_for_training:
++      reinitialize_cache()
+ 
+   def eval_actor(self, eval_ds: Any) -> Any:
+     """Runs an explicit actor evaluation phase."""
 -- 
 2.34.1
 

@@ -83,6 +83,8 @@ arg_parser.add_argument("--v2_device_size_gib", type=float, default=0.0,
 arg_parser.add_argument("--v2_hbm_utilization", type=float, default=0.9,
                         help="vanilla_v2: fraction of HBM for weights + KV pool, like vLLM's.")
 arg_parser.add_argument("--v2_max_num_seqs", type=int, default=64)
+arg_parser.add_argument("--v2_prefix_caching", type=int, default=1,
+                        help="vanilla_v2: 1 lets turns of a game reuse the KV of its earlier turns.")
 arg_parser.add_argument("--v2_max_batched_tokens", type=int, default=2048)
 arg_parser.add_argument("--v2_num_scheduler_steps", type=int, default=1,
                         help="vanilla_v2: decode forward passes per engine step (fewer host round trips).")
@@ -337,6 +339,7 @@ rollout_config = base_rollout.RolloutConfig(
     rollout_vanilla_v2_hbm_utilization=args.v2_hbm_utilization,
     rollout_vanilla_v2_device_size_gib=args.v2_device_size_gib,
     rollout_vanilla_v2_max_num_seqs=args.v2_max_num_seqs,
+    rollout_vanilla_v2_enable_prefix_caching=bool(args.v2_prefix_caching),
     rollout_vanilla_v2_max_num_batched_tokens=args.v2_max_batched_tokens,
     rollout_vanilla_v2_num_scheduler_steps=args.v2_num_scheduler_steps,
     rollout_vllm_max_num_batched_tokens=args.vllm_max_batched_tokens,
@@ -506,6 +509,7 @@ if rl_engine.global_steps > 0:
   absl_logging.info("Synced restored step-%d actor weights to vLLM.", rl_engine.global_steps)
 absl_logging.info("Starting training from global step %d", rl_engine.global_steps)
 t0 = time.time()
+events.instrument_step_end(rl_engine, learner)  # shared weights: no sync_weights marks a step's end
 if args.stop_after_steps:
   events.stop_after(rl_engine, args.stop_after_steps)
 try:

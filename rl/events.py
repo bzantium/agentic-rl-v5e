@@ -45,6 +45,7 @@ class Events:
   def __init__(self, path, run_args=None):
     self.path, self.t0, self.lock = path, time.time(), threading.Lock()
     self.step = 0
+    self.stop_n = 0
     self.dev = jax.devices()[0]
     self._seen = set()
     self.log("config", args=run_args or {})
@@ -152,16 +153,31 @@ class Events:
       t = time.time()
       sync()
       ev.log("sync_weights:end", dur_s=round(time.time() - t, 3))
-      ev.step += 1
+      ev._step_done()
     rl_engine.sync_weights = sync_weights
 
-  def stop_after(self, rl_engine, n):
-    sync = rl_engine.sync_weights
+  def instrument_step_end(self, rl_engine, learner):
+    """With shared weights (vanilla_v2 + Tunix 0003) the learner never calls sync_weights, so a
+    global step ends at the learner's per-step metrics call instead (`perf/global_step_time`)."""
+    if getattr(learner, "should_sync_weights", True):
+      return
+    fn = rl_engine.buffer_metrics_async
     ev = self
 
-    def sync_and_maybe_stop():
-      sync()
-      if ev.step >= n:
-        ev.log("stop_after_steps", n=n)
-        os._exit(0)
-    rl_engine.sync_weights = sync_and_maybe_stop
+    def wrapped(metrics, *a, **k):
+      out = fn(metrics, *a, **k)
+      if isinstance(metrics, dict) and "perf/global_step_time" in metrics:
+        ev.log("step_end", global_step_time_s=round(float(metrics["perf/global_step_time"][0]), 3))
+        ev._step_done()
+      return out
+    rl_engine.buffer_metrics_async = wrapped
+
+  def _step_done(self):
+    self.step += 1
+    if self.stop_n and self.step >= self.stop_n:
+      self.log("stop_after_steps", n=self.stop_n)
+      os._exit(0)
+
+  def stop_after(self, rl_engine, n):
+    del rl_engine
+    self.stop_n = n

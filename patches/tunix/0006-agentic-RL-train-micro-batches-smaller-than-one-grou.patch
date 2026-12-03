@@ -1,4 +1,4 @@
-From fde7b53603dbbc831e509aed803269fe53833166 Mon Sep 17 00:00:00 2001
+From a726061a060629c7b1210f17168107530e293599 Mon Sep 17 00:00:00 2001
 From: bzantium <19511788+bzantium@users.noreply.github.com>
 Date: Fri, 4 Dec 2026 04:53:09 +0900
 Subject: [PATCH 6/6] agentic RL: train micro-batches smaller than one group

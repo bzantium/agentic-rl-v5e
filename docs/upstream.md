@@ -18,10 +18,10 @@ Nothing pushed or filed.
 |---|---|---|---|
 | 0001 paged_attention: leave out_dtype to Tokamax when it is the query dtype | 854211ad | U8 | PR ready |
 | 0002 peft_trainer: jit LoRA steps with the frozen base as input only | fcafb7aa | U6 | PR ready |
-| 0003 rl_cluster: share a LoRA actor's weights with a colocated vanilla_v2 rollout | 9e3f7ccd | U10 | PR ready |
-| 0004 gemma4 vLLM mapping: match whole path elements, not substrings | e2fe6f11 | U1 | PR ready |
-| 0005 vanilla_v2: optional fixed KV cache size per device | 3ab5fd3d | U11 | PR ready |
-| 0006 agentic RL: train micro-batches smaller than one group | fde7b536 | U12 | CPU test passes; chip check pending |
+| 0003 rl_cluster: share a LoRA actor's weights with a colocated vanilla_v2 rollout | f1bff0dd | U10 | PR ready |
+| 0004 gemma4 vLLM mapping: match whole path elements, not substrings | 1a844094 | U1 | PR ready |
+| 0005 vanilla_v2: optional fixed KV cache size per device | 28b32e10 | U11 | PR ready |
+| 0006 agentic RL: train micro-batches smaller than one group | a726061a | U12 | CPU test passes; chip check pending |
 
 ## U1. Tunix: Gemma 4 vLLM mapping splits LoRA tensors as if they were the fused kv weight
 
@@ -45,7 +45,7 @@ Nothing pushed or filed.
   `layers.0.attn.v_einsum.w (2, 1, 256)`: the LoRA B tensor (16, 2, 1, 256) was split as the kv
   weight and its pieces replaced the real k/v weights (which should be (1, 1536, 256)); the base
   weight and LoRA A are gone from the output.
-- **Fix (branch commit e2fe6f11, PR ready):** `preprocess_src_state` compares the last three path
+- **Fix (branch commit 1a844094, PR ready):** `preprocess_src_state` compares the last three path
   elements exactly (`('attn', 'kv_einsum', 'w')`, `('mlp', 'gate_proj', 'kernel')`,
   `('mlp', 'up_proj', 'kernel')`); other leaves, LoRA included, pass through. Test:
   `tests/models/gemma4/mapping_vllm_jax_test.py` (2 tests; the LoRA one fails on 9fab907 and
@@ -173,13 +173,25 @@ Nothing pushed or filed.
   Gemma 4 E2B (8.7 GB) does not fit a 16 GB v5e chip next to a KV pool.
 - **Expected:** when the shardings already match, the rollout runs the actor's own arrays (LoRA in
   the forward pass; the model runner already accepts LoRA-only updates, model_runner.py:510-521).
-- **Fix (branch commit 9e3f7ccd):** SHARED when every actor param's sharding is equivalent to the
+- **Fix (branch commit f1bff0dd):** SHARED when every actor param's sharding is equivalent to the
   sharding the vanilla_v2 rollout mesh would give it; otherwise SEPARATE as before. Training then
   frees only the KV cache, and `sync_weights` sends LoRA params. Needs U6's fix so the train step
   keeps the frozen arrays. Test: `tests/rl/rl_cluster_test.py::
   test_colocated_vanilla_v2_lora_on_one_device_shares_weights` (placement SHARED, rollout leaves are
   the actor's arrays, release frees no weights, reference intact); the rest of the file still
   passes on CPU (2 failures there are absl flag parsing under pytest, unrelated).
+- **Fix, part 2 (same commit, added after `e1a_v2_8x8_e`):** with shared weights the learners skip
+  `sync_weights` (`should_sync_weights` is False when actor and rollout share state), so nothing
+  told the engine its weights changed and its prefix cache kept KV computed under the previous
+  policy after every optimizer step. `RLEngine.update_actor` now calls the rollout's
+  `reinitialize_cache` (prefix cache cleared, requests in flight re-prefill) whenever the trainer's
+  `train_steps` advanced and the placement is SHARED. Tests: the placement test above also checks a
+  reset after an update that steps the optimizer and none after one that does not;
+  `tests/experimental/rollout/vanilla_rollout_test.py::
+  test_shared_model_updated_by_its_owner_needs_cache_reset` updates the caller's module with
+  `nnx.update` (as the trainer does) and shows the rollout sees the new weights, generates from
+  stale prefix KV without the reset, and from the new weights after it (25 passed in that file;
+  rl_cluster_test 53 passed with the same 2 unrelated failures).
 - **Status:** PR ready. Verified on the chip (run `e1a_v2_small_b`, 18:15-18:47 UTC): a full GRPO
   step with LoRA and vanilla_v2 on one v5e-1, one model copy (HBM 8.71 GiB before the engine, 13.80
   after it with a 5 GiB KV pool, peak 14.08 GiB through `update_actor`), exit 0.
@@ -197,7 +209,7 @@ Nothing pushed or filed.
   90 s to compile, so every run pays several minutes of compiles at each new batch shape.
 - **Expected:** a way to pin the KV size, like vLLM's `kv_cache_memory_bytes`, so a repeated run
   hits the cache.
-- **Fix (branch commit 3ab5fd3d):** `RolloutConfig.rollout_vanilla_v2_device_size_gib` (default
+- **Fix (branch commit 28b32e10):** `RolloutConfig.rollout_vanilla_v2_device_size_gib` (default
   0.0, off); when positive it is the per-device KV size and the utilization budget is skipped. The
   dist_rl constructor goldens gain the field. Test:
   `tests/experimental/generate/utils_test.py::
@@ -221,7 +233,7 @@ Nothing pushed or filed.
   31.07 GiB of HLO temporaries on a 16 GiB v5e (run `e1a_v2_8x8_c`), and no setting goes lower.
 - **Expected:** micro-steps of a few sequences with gradient accumulation, giving the same update
   as the whole group.
-- **Fix (branch commit fde7b536):** `RLTrainingConfig.train_micro_batch_splits` (default 1) splits
+- **Fix (branch commit a726061a):** `RLTrainingConfig.train_micro_batch_splits` (default 1) splits
   every micro-batch into that many equal slices of sequences and multiplies
   `gradient_accumulation_steps` by the same factor. It is exact: `grpo_loss_fn` returns the loss as
   an unreduced sum plus a denominator, `PeftTrainer` accumulates the gradients of the sums and

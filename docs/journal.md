@@ -392,7 +392,7 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   match), or shorter groups. Stopped here to report (about 2 h of Tunix changes so far).
 - Coordinator (19:46): go with sequence-level micro-batches, exact, recipe's 8x8 unchanged, then
   the 8x8 step on vanilla_v2 and on vLLM (e2) for a measured full-step time each.
-- Tunix fix 0006 (U12, fde7b536): `train_micro_batch_splits` slices each group into equal slices
+- Tunix fix 0006 (U12, a726061a): `train_micro_batch_splits` slices each group into equal slices
   of games and scales gradient accumulation. No normalizer has to be passed in: Tunix's GRPO loss
   already returns an unreduced sum and a denominator, the trainer divides the summed gradients by
   the summed denominators, and every aggregation mode's denominator is additive over sequences.
@@ -425,3 +425,12 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
 - Coordinator (21:00): make the step faster; find where the rollout gap goes. Added a per-call
   generate log (`gen_calls.jsonl`: start, end, calls in flight, tokens). Queue r3o after r3n:
   `spd_v2_c64` (64 games in flight, same KV), then `spd_v2_c64_s4` (plus 2 games per micro-step).
+- Coordinator (21:13): the stale prefix cache is a correctness bug, fix it in 0003. Folded into
+  0003 (now f1bff0dd; later patches rebased: 0004 1a844094, 0005 28b32e10, 0006 a726061a):
+  `update_actor` resets the rollout's KV whenever the optimizer stepped and weights are SHARED.
+  New VanillaRollout test shows the stale generation without the reset and the fresh one with it.
+  Steps 1-2 of `e1a_v2_8x8_e` used stale prefix KV (system prompt and any shared prefix); they
+  still count as timing data. `--stop_after_steps` no longer needs sync_weights: with shared
+  weights a step ends at the learner's per-step metrics call (`step_end` event), which also fixes
+  the `step` field in events (it stayed 0 on vanilla_v2). New flag `--v2_prefix_caching`; queue r3o
+  now also runs prefix caching off (`spd_v2_c64_nopfx`) to price caching on + flush against off.
