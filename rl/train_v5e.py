@@ -425,6 +425,8 @@ if args.donate_model:
     def jit(f, **kw):
       if kw.get("donate_argnames") == ("optimizer", "grad_accumulator"):
         kw["donate_argnames"] = ("model", "optimizer", "grad_accumulator")
+      elif not kw:  # the eval step (peft_trainer.py:680), which copies the model the same way
+        kw["donate_argnames"] = ("model",)
       return nnx.jit(f, **kw)
   _pt.nnx = _NnxDonatingModel()
   events.log("train_step_donates_model")

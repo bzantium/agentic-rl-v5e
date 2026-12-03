@@ -35,8 +35,9 @@ def install(peft_trainer_module, events=None):
     if skip_jit:
       return orig(self, skip_jit, cache_nnx_graph)
     if getattr(self, "_split_step", None) is None:
-      _, eval_step = orig(self, False, cache_nnx_graph)  # keeps Tunix's eval step and sharding
+      orig(self, False, cache_nnx_graph)  # shards the optimizer as Tunix does
       train_step = self.create_train_step_fn()
+      eval_fn = self.create_eval_step_fn()
       model, opt, acc = self.model, self.optimizer, self.grad_accumulator
       gm, _, _ = nnx.split(model, FROZEN, ...)
       go, _ = nnx.split(opt)
@@ -62,7 +63,17 @@ def install(peft_trainer_module, events=None):
         nnx.update(acc, a_st2)
         return out
 
-      self._split_step = (_JittedLike(call, jitted), eval_step)
+      # Tunix's eval step has the same problem (nnx.jit, nothing donated: 18.08 GB of temporaries
+      # in run e1v_vanilla_shared); here it reads the states and returns only the loss and aux.
+      def pure_eval(frozen, m_rest, inputs):
+        return eval_fn(nnx.merge(gm, frozen, m_rest), inputs)
+
+      jitted_eval = jax.jit(pure_eval)
+
+      def call_eval(inputs):
+        return jitted_eval(nnx.state(model, FROZEN), nnx.state(model, nnx.Not(FROZEN)), inputs)
+
+      self._split_step = (_JittedLike(call, jitted), _JittedLike(call_eval, jitted_eval))
       if events is not None:
         events.log("train_step_split_installed")
     return self._split_step

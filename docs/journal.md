@@ -233,3 +233,23 @@ Found so far: vanilla_v2 is excluded from sharing for LoRA actors by one conditi
 (rl_cluster.py:337-343) and its runner already accepts LoRA-only updates (model_runner.py:510);
 sharing also needs a train step that keeps the frozen base arrays alive (split jit), since the
 donated step (`--donate_model`) replaces them every step. Plan row E1A.
+
+### E1v first results and a queue mishap (15:45-15:50 UTC)
+
+- E1v test size (1 board x 2 games, vanilla engine, `WeightPlacement.SHARED`): engine ready at
+  36 s (no vLLM build), HBM 8.8 GiB with one copy, peak 11.5 GiB during rollout; the 2-game
+  rollout took about 750 s; `update_actor` 11.06 s (donated step); then `jit__eval_step` failed
+  with 18.08 GB of temporaries (Tunix's eval step copies the model too; added to U6).
+- Fix: rl/split_step.py jits train and eval steps over split (frozen, rest) states (the frozen
+  base is an input only, so the arrays the shared rollout holds stay alive); CPU test
+  tests/test_split_step_cpu.py passes on the runtime (frozen array unchanged, LoRA updated, loss
+  2.07 -> 0.80, eval ok). E1v at the recipe's size (8x8, concurrency 24) restarted with
+  `--split_step 1` at 15:46.
+- Mishap: killing the old E1v-8x8 queue wrote its done-flag, so the queued (e) retry, (e2) and P5
+  all started at once and failed with "TPU already in use" (seconds each, no data lost; the 8x8
+  run's stdout.log was truncated by one of them, its events.jsonl is intact). Replaced by one
+  sequential queue (scripts/queue_r3f.sh) that waits for any trainer to exit. Also hit again:
+  `pkill -f <pattern>` inside a `bash -c` whose command line contains the pattern kills that
+  shell itself.
+- First gen_stats of E1v 8x8 (after 3 min, includes first-call compiles): 26 calls, 10,262
+  tokens in 169 busy seconds = 61 tok/s with 24 calls in flight (vLLM at 24: 737 tok/s).

@@ -86,10 +86,14 @@ where, the workaround here, whether it still reproduces upstream, and a proposed
   `jax.jit` over (LoRA, frozen) states (3.24 GiB). Inside the recipe this is the failure of run
   `e1e_naive`: "HLO temporaries (18.08G) exceeds available HBM (15.75G)" in `update_actor`.
   tunix/sft/peft_trainer.py:677 (main): `nnx.jit(train_step, donate_argnames=("optimizer",
-  "grad_accumulator"))`; the eval step at :680 has no donation either.
+  "grad_accumulator"))`; the eval step at :680 (`nnx.jit(eval_step)`, nothing donated) does the
+  same: run `e1v_vanilla_shared` trained one step with the donated train step and then died in
+  `jit__eval_step` with "HLO temporaries (18.08G) exceeds available HBM (15.75G)".
 - **Expected:** a LoRA step over a frozen base needs about the base plus activations, not twice
   the base.
-- **Workaround here:** `--donate_model 1` in rl/train_v5e.py adds "model" to the donated names.
+- **Workaround here:** `--donate_model 1` in rl/train_v5e.py donates the model in both steps;
+  `--split_step 1` (rl/split_step.py) jits both over split (frozen, rest) states so the frozen
+  base is an input only and its arrays survive (needed when a rollout engine shares them).
 - **Latest:** confirmed at runtime on Tunix main @ 9fab907 with flax 0.12.10 (2026-12-03):
   `repros/tunix_peft_train_step_copies_model.py` (CPU, `PeftTrainer` itself, toy LoRA model with
   a 64 MiB frozen weight): as built by Tunix, the compiled step outputs 64.3 MiB with 0 MiB

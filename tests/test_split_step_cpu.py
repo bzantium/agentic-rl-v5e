@@ -30,3 +30,7 @@ assert model.proj.kernel.value is w0 and not w0.is_deleted(), "frozen weight was
 assert not jnp.allclose(model.proj.kernel_lora_b.value, b0), "LoRA B did not change"
 assert losses[-1] < losses[0], losses
 print("ok", [round(l, 4) for l in losses], "cache size", step.func.jitted_fn._cache_size())
+_, ev = trainer.jit_train_and_eval_step()
+loss, _ = ev({"x": x})
+assert model.proj.kernel.value is w0
+print("eval ok", round(float(loss), 4))
