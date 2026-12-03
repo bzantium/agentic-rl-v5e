@@ -21,7 +21,7 @@ Nothing pushed or filed.
 | 0003 rl_cluster: share a LoRA actor's weights with a colocated vanilla_v2 rollout | 9e3f7ccd | U10 | PR ready |
 | 0004 gemma4 vLLM mapping: match whole path elements, not substrings | e2fe6f11 | U1 | PR ready |
 | 0005 vanilla_v2: optional fixed KV cache size per device | 3ab5fd3d | U11 | PR ready |
-| 0006 agentic RL: train micro-batches smaller than one group | cb98c27e | U12 | CPU test passes; chip check pending |
+| 0006 agentic RL: train micro-batches smaller than one group | fde7b536 | U12 | CPU test passes; chip check pending |
 
 ## U1. Tunix: Gemma 4 vLLM mapping splits LoRA tensors as if they were the fused kv weight
 
@@ -221,7 +221,7 @@ Nothing pushed or filed.
   31.07 GiB of HLO temporaries on a 16 GiB v5e (run `e1a_v2_8x8_c`), and no setting goes lower.
 - **Expected:** micro-steps of a few sequences with gradient accumulation, giving the same update
   as the whole group.
-- **Fix (branch commit cb98c27e):** `RLTrainingConfig.train_micro_batch_splits` (default 1) splits
+- **Fix (branch commit fde7b536):** `RLTrainingConfig.train_micro_batch_splits` (default 1) splits
   every micro-batch into that many equal slices of sequences and multiplies
   `gradient_accumulation_steps` by the same factor. It is exact: `grpo_loss_fn` returns the loss as
   an unreduced sum plus a denominator, `PeftTrainer` accumulates the gradients of the sums and
@@ -229,6 +229,9 @@ Nothing pushed or filed.
   denominator is a sum over sequences or tokens (valid tokens, non-empty sequences, rows), so the
   slices' denominators add up to the group's. Computing the normalizer before splitting is not
   needed, and would be wrong when sampler-agreement filtering masks sequences inside the loss.
+  The learner's own micro-step count (which decides when a mini-batch is complete and weights
+  sync) counts one per slice, not one per `update_actor` call; the first chip run without that
+  trained all 64 slices and then waited for a sync that never came (`e1a_v2_8x8_d`).
   The slicing moves into `split_train_example()`; `RLLearner` (non-agentic) and sub-batch
   checkpointing raise if splits > 1.
 - **Test:** `tests/rl/agentic/micro_batch_splits_test.py` (CPU, 34 tests): one SGD step on a group
@@ -237,6 +240,10 @@ Nothing pushed or filed.
   allclose (rtol 1e-5). A negative control shows that a mean of per-slice normalized gradients
   differs from the group gradient, and config tests check the accumulation factor and the
   validation.
+  `agentic_grpo_learner_test.py::test_micro_batch_training` gains two end-to-end cases with splits
+  2 and 4 that sync once like the baseline (they hang without the counter fix). Regression: the
+  agentic learner, agentic GRPO learner and RL learner tests pass; rl_cluster_test has the same 2
+  failures with and without the patch.
 - **Status:** CPU test passes; chip check (the recipe's 8x8 step with `--train_micro_batch_splits 8`)
   running.
 

@@ -1,4 +1,4 @@
-From cb98c27eba23753dd1e29af35c838339a2e4c392 Mon Sep 17 00:00:00 2001
+From fde7b53603dbbc831e509aed803269fe53833166 Mon Sep 17 00:00:00 2001
 From: bzantium <19511788+bzantium@users.noreply.github.com>
 Date: Fri, 4 Dec 2026 04:53:09 +0900
 Subject: [PATCH 6/6] agentic RL: train micro-batches smaller than one group
@@ -23,6 +23,10 @@ sequences, or rows). Summed over the slices it is the full group's
 denominator, including sequences that sampler-agreement filtering masks
 inside the loss, which a normalizer computed before splitting would miss.
 
+The learner's own count of micro-steps, which decides when a mini-batch
+is complete and weights sync, now counts one per slice instead of one per
+update_actor call (with splits > 1 a call runs several micro-steps).
+
 The slicing moves into split_train_example(). The non-agentic RLLearner
 and sub-batch checkpointing raise if splits > 1.
 
@@ -31,18 +35,78 @@ group of 8 sequences of mixed lengths with off-policy old logps, as one
 micro-step and as 2, 4 and 8 accumulated slices, for grpo and gspo-token and
 all five loss_agg_modes, and checks the parameter updates are allclose; a
 negative control shows a mean of per-slice normalized gradients differs.
+tests/rl/agentic/agentic_grpo_learner_test.py test_micro_batch_training gains
+two cases with splits (2 and 4) that train end to end and sync once, like
+the baseline; before the counter fix they hang waiting for a sync.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01AXAxju2VA7Zq9Rhrahbstg
 ---
- tests/rl/agentic/agentic_rl_learner_test.py |   2 +
- tests/rl/agentic/micro_batch_splits_test.py | 224 ++++++++++++++++++++
- tunix/common/configs.py                     |  23 +-
- tunix/rl/agentic/agentic_rl_learner.py      |  73 +++++--
- tunix/rl/rl_learner.py                      |   5 +
- 5 files changed, 308 insertions(+), 19 deletions(-)
+ tests/rl/agentic/agentic_grpo_learner_test.py |  18 ++
+ tests/rl/agentic/agentic_rl_learner_test.py   |   2 +
+ tests/rl/agentic/micro_batch_splits_test.py   | 224 ++++++++++++++++++
+ tunix/common/configs.py                       |  23 +-
+ tunix/rl/agentic/agentic_rl_learner.py        |  79 ++++--
+ tunix/rl/rl_learner.py                        |   5 +
+ 6 files changed, 330 insertions(+), 21 deletions(-)
  create mode 100644 tests/rl/agentic/micro_batch_splits_test.py
 
+diff --git a/tests/rl/agentic/agentic_grpo_learner_test.py b/tests/rl/agentic/agentic_grpo_learner_test.py
+index 147ba99d..030d069d 100644
+--- a/tests/rl/agentic/agentic_grpo_learner_test.py
++++ b/tests/rl/agentic/agentic_grpo_learner_test.py
+@@ -1273,12 +1273,27 @@ class AgenticGrpoLearnerTest(parameterized.TestCase):
+           mini_batch_size=4,
+           train_micro_batch_size=2,
+       ),
++      dict(
++          testcase_name="sequence_splits",
++          batch_size=8,
++          mini_batch_size=8,
++          train_micro_batch_size=4,
++          train_micro_batch_splits=2,
++      ),
++      dict(
++          testcase_name="sequence_splits_multi_update",
++          batch_size=8,
++          mini_batch_size=4,
++          train_micro_batch_size=2,
++          train_micro_batch_splits=4,
++      ),
+   )
+   def test_micro_batch_training(
+       self,
+       batch_size,
+       mini_batch_size,
+       train_micro_batch_size,
++      train_micro_batch_splits=1,
+   ):
+     def reward_fn(prompts, **kwargs):
+       del kwargs
+@@ -1288,6 +1303,7 @@ class AgenticGrpoLearnerTest(parameterized.TestCase):
+         mini_batch_size,
+         train_micro_batch_size,
+         trajectories,
++        train_micro_batch_splits=1,
+     ):
+       vocab = test_common.MockVocab()
+       tokenizer = tokenizer_adapter.TokenizerAdapter(vocab)
+@@ -1315,6 +1331,7 @@ class AgenticGrpoLearnerTest(parameterized.TestCase):
+               max_steps=20,
+               mini_batch_size=mini_batch_size,
+               train_micro_batch_size=train_micro_batch_size,
++              train_micro_batch_splits=train_micro_batch_splits,
+           ),
+           rollout_config=base_rollout.RolloutConfig(
+               max_prompt_length=32,
+@@ -1365,6 +1382,7 @@ class AgenticGrpoLearnerTest(parameterized.TestCase):
+         mini_batch_size=mini_batch_size,
+         train_micro_batch_size=train_micro_batch_size,
+         trajectories=micro_batch_trajectories,
++        train_micro_batch_splits=train_micro_batch_splits,
+     )
+     grpo_learner_micro.train(train_ds)
+ 
 diff --git a/tests/rl/agentic/agentic_rl_learner_test.py b/tests/rl/agentic/agentic_rl_learner_test.py
 index ae355f48..8374fee3 100644
 --- a/tests/rl/agentic/agentic_rl_learner_test.py
@@ -345,7 +409,7 @@ index 2a01d2c8..d40e73d4 100644
  
  @dataclasses.dataclass(kw_only=True, frozen=True)
 diff --git a/tunix/rl/agentic/agentic_rl_learner.py b/tunix/rl/agentic/agentic_rl_learner.py
-index 09ea59b5..1367ea01 100644
+index 09ea59b5..9b6bbfe8 100644
 --- a/tunix/rl/agentic/agentic_rl_learner.py
 +++ b/tunix/rl/agentic/agentic_rl_learner.py
 @@ -125,6 +125,35 @@ class AgenticRLConfig(algo_config_lib.AlgorithmConfig):
@@ -444,6 +508,20 @@ index 09ea59b5..1367ea01 100644
        else:
          chunked_train_micro_batch = [merged_train_micro_batch]
  
+@@ -1302,9 +1339,11 @@ class AgenticRLLearner(abc.ABC, Generic[TConfig]):
+         )
+       else:
+         # Mirror `peft_trainer._train_step`'s derivation:
+-        # `is_update_step` flips True every `grad_acc_steps` micro-batches.
++        # `is_update_step` flips True every `grad_acc_steps` micro-steps, and
++        # `update_actor` ran one micro-step per chunk (several with
++        # `train_micro_batch_splits` > 1, which divide `grad_acc_steps`).
+         assert grad_acc_steps is not None
+-        unpacked_micro_step_counter += 1
++        unpacked_micro_step_counter += len(chunked_train_micro_batch)
+         is_update = unpacked_micro_step_counter % grad_acc_steps == 0
+ 
+       if is_update:
 diff --git a/tunix/rl/rl_learner.py b/tunix/rl/rl_learner.py
 index 58d94c96..16cb2a96 100644
 --- a/tunix/rl/rl_learner.py

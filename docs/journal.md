@@ -392,7 +392,7 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   match), or shorter groups. Stopped here to report (about 2 h of Tunix changes so far).
 - Coordinator (19:46): go with sequence-level micro-batches, exact, recipe's 8x8 unchanged, then
   the 8x8 step on vanilla_v2 and on vLLM (e2) for a measured full-step time each.
-- Tunix fix 0006 (U12, cb98c27e): `train_micro_batch_splits` slices each group into equal slices
+- Tunix fix 0006 (U12, fde7b536): `train_micro_batch_splits` slices each group into equal slices
   of games and scales gradient accumulation. No normalizer has to be passed in: Tunix's GRPO loss
   already returns an unreduced sum and a denominator, the trainer divides the summed gradients by
   the summed denominators, and every aggregation mode's denominator is additive over sequences.
@@ -403,3 +403,13 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   14 passed (two mocked configs gained the new field), agentic_grpo_learner_test 44 passed,
   rl_learner_test 13 passed, rl_cluster_test 53 passed and the same 2 known failures as before.
   Queue r3m (vLLM (e2) d2d at 8x8 with the same splits) waits behind r3l.
+- `e1a_v2_8x8_d` (vanilla_v2, splits 8): rollout of the 64 games 550 s of generation (HBM peak
+  14.16 GiB), then the 8 `update_actor` calls (one per group, 8 one-game micro-steps each): 88 s for
+  the first (compile), 16.0 s each after (2 s per one-game micro-step). Then it hung: no weight
+  sync. py-spy: the main thread waited on the data queue for more groups. Cause, in my 0006: the
+  learner counts micro-steps to decide when a mini-batch is done, one per `update_actor` call, so
+  with 8 slices per call it waited for 64 calls instead of 8. Fixed (count one per slice) and folded
+  into 0006 with two end-to-end splits cases in `test_micro_batch_training` (they hang on the old
+  code, pass on the new; the GRPO learner file 46 passed). Killed the run (exit 143) and queue
+  r3m; queue r3n reruns the 8x8 step on vanilla_v2 (`e1a_v2_8x8_e`) then vLLM (e2)
+  (`e1e2_d2d_8x8`), started 20:31.
