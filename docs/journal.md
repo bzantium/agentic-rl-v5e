@@ -458,3 +458,16 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   times PLE row lookups with the table on the chip, in pinned host memory read inside jit, and
   gathered by numpy. Queue r3r (after r3q, replaces r3p): the PLE bench, the vLLM (e2) retry,
   then `spd_v2_c64_host10` (64 in flight, 5 GiB on chip + 10 GiB host tier).
+- Mirror fix (coordinator noticed it stalled at 21:41): each pass listed and fetched the
+  per-trajectory tensorboard folders (one small metrics.json per game, thousands per run), so a
+  pass took over 15 min. Now skipped (games.jsonl has the same records); live runs first; growing
+  files extended with Range requests; temp file + rename. A pass takes ~80 s; loop every 30 s.
+- Lost: the runtime's `spd_v2_c64/stdout.log`. I had uploaded a new run.sh while that run's
+  run.sh was still executing; when its trainer was killed, bash went on reading the new file at
+  the old offset, ran a garbled line and truncated the log. The copy fetched at 21:42 (before the
+  kill) is the one in results/raw/spd_v2_c64. Rule from now on: never overwrite a shell script
+  that is running; write a new name.
+- `spd_v2_c32` step 0: 1202 s of rollout; new compiles keep landing during it (traces at 21:55,
+  21:58, 21:59-22:02, ~70-90 s each), including in the tail, where < 8 calls in flight ran at
+  12-50 tok/s for 177 s. Compiles depend on (batch bucket, page-count) shapes the 24/64 runs did
+  not hit; later steps reuse them in-process.
