@@ -106,3 +106,24 @@ must be checked against latest anyway. Runs on the pinned stack (venv, tunix@144
 - Re-requesting a v5e-1 every 2 min (the first requests: "operation timed out", then "service
   currently unavailable"). scripts/bootstrap_runtime.sh rebuilds the latest stack, the recipe and
   the model cache on the new runtime.
+
+### Second runtime loss (13:12 UTC) and a guess at the cause
+
+| runtime | up | lost (found) | lifetime | last kernel call (execute_code) | idle kernel before loss |
+|---|---|---|---|---|---|
+| vr-dff3 | about 08:45 | between 11:50 and 12:35 | 3.1 to 3.8 h | about 11:49 (probe launch) | at most about 45 min |
+| r-ae65372d | 12:41 | between 13:00 and 13:12 | about 30 min | 12:44 (queue launch) | about 15 to 30 min |
+
+Both times the chip and CPUs were busy with `nohup` jobs and the proxy file API was polled every
+30 s; neither counts as activity, it seems. In the 3 h vr-dff3 lived, I called execute_code every
+few minutes. Best guess: Colab reclaims a runtime whose Jupyter kernel is idle (no running cell, no
+browser frontend) after roughly 30 to 45 min on this TPU tier, whatever background processes do.
+Less likely: compute units ran out (the tier is still Pro and new v5e-1 runtimes are granted at
+once, so not exhausted), or v5e capacity preemption (no notice either way).
+
+Countermeasures on the third runtime (r-b74890c5, 13:13 UTC): a cell that never returns (writes
+a timestamp to runs/keepalive.log every 60 s), so the kernel is always busy; and
+scripts/colab_pull.sh mirrors /content/rl/runs every 90 s into .cache/runs_mirror/<runtime>/, so a
+loss costs at most 90 s of logs. If this runtime also dies within an hour with the kernel busy,
+the idle guess is wrong; stop retrying and report.
+Units so far: at most 3.8 + 0.5 + running h, so at most about 22 units by 13:13 at 5 units/h.
