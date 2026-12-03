@@ -362,3 +362,18 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   compile (2.6 GB with glibc), to 33 GB at the end; `--free_shm 1` kept 14 GB available. U10 marked
   PR ready. E1A 8x8 (`e1a_v2_8x8_b`) started 18:47 on the same cache: its new cache files will show
   whether 0005 makes the cache hit.
+- E1A 8x8 (`e1a_v2_8x8_b`, 18:47-19:14): the rollout finished, then the run crashed in
+  `update_actor`. Rollout: 128 games (64 train for the step's 8 boards, 64 eval for the step-0 eval)
+  and 691,461 tokens in 1,499 s busy, 24 games in flight. After the warm-up it ran 800 to 1,340
+  tok/s between compile stalls (540-830 s: 233k tokens in 290 s; 1,280-1,521 s: 324k in 241 s).
+  HBM peak 14.19 GiB. Cache check for fix 0005: this run traced 9 step shapes in its first 10 min
+  and wrote one new cache file, against 13 compiles in `e1a_v2_small_b`, so the cache hits now. A
+  hit still costs about 70 s per shape (20 s of tracing the 35 attention layers, then lowering and
+  loading), so the warm-up went from about 20 min to about 9. A few new shapes still compiled
+  mid-rollout (1,056-1,280 s: 19k tokens in 224 s).
+- The crash: `RESOURCE_EXHAUSTED ... HLO temporaries (16.98G) exceeds available HBM (15.75G). HLO
+  module: jit_pure_eval_step.` Tunix runs the step-0 eval (0 % eval_every is 0) and its loss pass
+  takes a whole group of 8 eval games at once, not micro-batches; the small run had groups of 2
+  and fit. In-training eval is off for E3 by plan, so `--eval_every 0` now passes no eval set
+  (Tunix then skips the step-0 eval). Logged as a candidate upstream gap (eval loss not
+  micro-batched). E1A 8x8 relaunched as `e1a_v2_8x8_c` at 19:20 (queue r3k).

@@ -54,7 +54,10 @@ arg_parser.add_argument("--vllm_max_num_seqs", type=int, default=64)
 arg_parser.add_argument("--vllm_max_batched_tokens", type=int, default=8192)
 arg_parser.add_argument("--train_micro_batch_size", type=int, default=1)
 arg_parser.add_argument("--compute_logps_chunk_size", type=int, default=1024)
-arg_parser.add_argument("--eval_every", type=int, default=10)
+arg_parser.add_argument("--eval_every", type=int, default=10,
+                        help="Steps between in-training evals; 0 turns them off (no eval set is passed, so "
+                             "Tunix also skips its step-0 eval, whose loss pass over a whole group of "
+                             "8 games does not fit HBM).")
 arg_parser.add_argument("--num_eval_boards", type=int, default=8)
 arg_parser.add_argument("--save_every", type=int, default=5)
 arg_parser.add_argument("--max_to_keep", type=int, default=2,
@@ -371,7 +374,7 @@ cluster_config = rl_engine_lib.ClusterConfig(
     offload_to_cpu=args.offload_to_cpu,
     training_config=rl_engine_lib.RLTrainingConfig(
         actor_optimizer=optimizer,
-        eval_every_n_steps=args.eval_every,
+        eval_every_n_steps=max(1, args.eval_every),
         max_steps=args.num_steps,
         mini_batch_size=args.batch_size,
         train_micro_batch_size=args.train_micro_batch_size,
@@ -500,7 +503,7 @@ t0 = time.time()
 if args.stop_after_steps:
   events.stop_after(rl_engine, args.stop_after_steps)
 try:
-  learner.train(train_dataset, eval_dataset=eval_dataset)
+  learner.train(train_dataset, eval_dataset=eval_dataset if args.eval_every > 0 else None)
 except BaseException as e:  # keep the failure as data
   events.log("crash", error=f"{type(e).__name__}: {str(e)[:2000]}")
   import traceback

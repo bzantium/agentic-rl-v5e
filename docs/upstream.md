@@ -20,7 +20,7 @@ Nothing pushed or filed.
 | 0002 peft_trainer: jit LoRA steps with the frozen base as input only | fcafb7aa | U6 | PR ready |
 | 0003 rl_cluster: share a LoRA actor's weights with a colocated vanilla_v2 rollout | 9e3f7ccd | U10 | PR ready |
 | 0004 gemma4 vLLM mapping: match whole path elements, not substrings | e2fe6f11 | U1 | PR ready |
-| 0005 vanilla_v2: optional fixed KV cache size per device | 3ab5fd3d | U11 | unit test passes; chip check pending |
+| 0005 vanilla_v2: optional fixed KV cache size per device | 3ab5fd3d | U11 | PR ready |
 
 ## U1. Tunix: Gemma 4 vLLM mapping splits LoRA tensors as if they were the fused kv weight
 
@@ -205,7 +205,9 @@ Nothing pushed or filed.
 - **Minimal repro:** start two `VanillaRollout`s with the same config in two processes with
   `JAX_COMPILATION_CACHE_DIR` set; the second recompiles every step (new `jit__model_step_fn-*`
   cache files, and the `kv_cache` shape in the Tokamax autotuning log lines differs).
-- **Status:** unit test passes; chip check (a second run that hits the cache) pending.
+- **Status:** PR ready. Chip check: the next run with the same config (`e1a_v2_8x8_b`) traced 9
+  step shapes in its first 10 min and wrote one new cache file, against 13 compiles in the run
+  before it.
 
 ## Not bugs (kept as notes)
 
@@ -217,6 +219,12 @@ Nothing pushed or filed.
   the vllm-tpu 0.34.0 install; dropped.
 
 ## Candidates (not confirmed as upstream bugs yet)
+
+- **Tunix PEFT eval step is not micro-batched:** in RL, `update_actor` runs the actor trainer's eval
+  loss over each eval example as one batch (a whole group of `num_generations` games), while
+  training honors `train_micro_batch_size`. With 8 games of up to 12,544 tokens on a v5e-1 the
+  eval step needs 16.98 GiB of temporaries and fails (run `e1a_v2_8x8_b`). To check whether the
+  eval path is meant to micro-batch, and with the stock (nnx.jit) step as well as patch 0002.
 
 - **vLLM init with `load_format=dummy` on host RAM:** the recipe's random-weight vLLM init was
   OOM-killed on a 47 GB host (run `e1b_lora_vllm_randinit_hostoom`); to check how much host RAM
