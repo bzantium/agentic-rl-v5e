@@ -1,0 +1,7 @@
+# Result lines only, copied from the poll output; the full logs were lost with runtime vr-dff3 (gone by 12:35 UTC, 2026-12-03).
+RESULT {"dtype": "bf16", "lora": false, "device": "TPU v5 lite", "jax": "0.11.2", "load_s": 6.9, "n_params": 4647449891, "param_GiB": 8.66, "ok": true, "hbm_in_use_GiB": 8.66, "hbm_peak_GiB": 8.66, "hbm_limit_GiB": 15.75}
+RUN {"C": 2048, "variant": "fwd", "error": "JaxRuntimeError: RESOURCE_EXHAUSTED: Ran out of memory on HBM, the total memory required for HLO temporaries (17.53G) exceeds available HBM (15.75G). HLO module: jit_fwd."}
+RUN {"C": 2048, "variant": "fwd_donate", "compile_s": 16.0, "temp_GiB": 1.11, "argument_GiB": 8.7, "output_GiB": 8.7, "alias_GiB": 8.7}
+RUN {"C": 2048, "variant": "grad", "error": "JaxRuntimeError: RESOURCE_EXHAUSTED: Ran out of memory on HBM, the total memory required for HLO temporaries (18.66G) exceeds available HBM (15.75G). HLO module: jit_grad."}
+RUN {"C": 2048, "variant": "grad_donate", "compile_s": 49.0, "temp_GiB": 3.25, "argument_GiB": 8.7, "output_GiB": 8.75, "alias_GiB": 8.7}
+RUN {"C": 2048, "variant": "split_run", "compile_s": 41.2, "temp_GiB": 3.24, "argument_GiB": 8.67, "output_GiB": 0.04, "step_s": [0.463, 0.297, 0.295, 0.295], "peak_GiB": 9.46}

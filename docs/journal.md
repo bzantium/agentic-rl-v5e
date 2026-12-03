@@ -94,3 +94,15 @@ must be checked against latest anyway. Runs on the pinned stack (venv, tunix@144
   :404 `maybe_restore_rollout_for_generation`, called around training by the agentic learner at
   agentic_rl_learner.py:1191). With LoRA and vLLM it would sync only LoRA leaves (U1, U3), so
   timeshare.install turns both into no-ops and keeps its own switches.
+
+### Runtime lost (12:35 UTC)
+
+- Runtime vr-dff3 is gone (`get_runtime`: not found; `list_runtimes`: empty), found at 12:35 UTC
+  while the latest-stack probe batch was running (P4b at 11,776 tokens, then P3). Up from about
+  08:45 to at most 12:35 UTC: at most 3.8 h, at most 19 units at the assumed 5 units/h.
+- Lost with it: both venvs, /dev/shm model copy, the logs of runs not yet pulled (latest_probes
+  full logs; the P2/P4b result lines were saved from the poll output to
+  results/raw/latest_probes/). No training checkpoint existed yet.
+- Re-requesting a v5e-1 every 2 min (the first requests: "operation timed out", then "service
+  currently unavailable"). scripts/bootstrap_runtime.sh rebuilds the latest stack, the recipe and
+  the model cache on the new runtime.
