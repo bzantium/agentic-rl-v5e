@@ -75,7 +75,7 @@ arg_parser.add_argument("--free_shm", type=int, default=0,
                         help="1: once the actor and vLLM have loaded, keep the checkpoint only on disk "
                              "(/content/rl/hf) and free the /dev/shm copy (about 9.8 GB of host RAM).")
 arg_parser.add_argument("--offload_to_cpu", action="store_true", help="Tunix ClusterConfig.offload_to_cpu.")
-arg_parser.add_argument("--timeshare", default="none", choices=["none", "naive", "fast"],
+arg_parser.add_argument("--timeshare", default="none", choices=["none", "naive", "d2d", "fast"],
                         help="Trainer and vLLM take turns on the chip (rl/timeshare.py).")
 arg_parser.add_argument("--vllm_random_init", type=int, default=0,
                         help="1 = the recipe's dummy-weight init; on this host (47 GB RAM) it was OOM-killed.")

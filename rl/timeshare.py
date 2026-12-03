@@ -161,16 +161,101 @@ class TimeShare:
     ev.log("switch:to_rollout", **{k: round(v, 3) for k, v in rec.items()})
     self.phase = "rollout"
 
+  # ---- (e2) "d2d": vLLM's weights are never copied to host ----
+  # to_train deletes vLLM's weight buffers (and KV); to_rollout rebuilds them on the chip from the
+  # trainer's on-chip base + merged LoRA, one layer at a time through Tunix's own mapping
+  # (VllmSampler.update_params with a partial state), freeing each base layer right after. The
+  # frozen base keeps one pinned host copy for the whole run (no second host copy appears).
+  def _ensure_base_host(self):
+    if getattr(self, "base_host", None) is None:
+      st = self._frozen_state()
+      leaves = jax.tree.leaves(st)
+      if leaves and leaves[0].sharding.memory_kind == "pinned_host":
+        self.base_host = st
+      else:
+        self.base_host = _move(st, "pinned_host")
+        nnx.update(self.actor, self.base_host)
+
+  def to_train_d2d(self):
+    ev, t0, rec = self.ev, time.time(), {}
+    self._ensure_base_host()
+    t = time.time(); self.sampler.delete_cache(); jax.effects_barrier(); rec["kv_free_s"] = time.time() - t
+    t = time.time()
+    for x in jax.tree.leaves(self._vllm_state()):
+      if isinstance(x, jax.Array) and not x.is_deleted():
+        x.delete()
+    rec["vllm_weights_free_s"] = time.time() - t
+    t = time.time()
+    def h2d(x):  # copy, keeping the host copy
+      y = jax.device_put(x, x.sharding.with_memory_kind("device")); y.block_until_ready(); return y
+    nnx.update(self.actor, jax.tree.map(h2d, self.base_host))
+    rec["actor_base_h2d_s"] = time.time() - t
+    rec["total_s"] = time.time() - t0
+    ev.log("switch:to_train", mode="d2d", **{k: round(v, 3) for k, v in rec.items()})
+    self.phase = "train"
+
+  def _layer_groups(self):
+    groups = {}
+    for path, var in nnx.to_flat_state(self._frozen_state()):
+      key = path[1] if len(path) > 1 and path[0] == "layers" else "_rest"
+      groups.setdefault(key, []).append((path, var))
+    return list(groups.values())
+
+  def to_rollout_d2d(self):
+    ev, t0, rec = self.ev, time.time(), {}
+    lora = dict(nnx.to_flat_state(nnx.state(self.actor, nnx.LoRAParam))) if self.has_lora else {}
+    self.sampler.config.free_kv_cache_during_weight_sync = False
+    t = time.time(); t_merge = t_write = 0.0
+    for group in self._layer_groups():
+      tm = time.time(); merged = []
+      for path, var in group:
+        w = var.value
+        a = lora.get(path[:-1] + (path[-1] + "_lora_a",))
+        if a is not None:
+          b = lora[path[:-1] + (path[-1] + "_lora_b",)]
+          scale = self.lora_alpha / a.value.shape[-1]
+          delta = jnp.tensordot(a.value.astype(jnp.float32), b.value.astype(jnp.float32), axes=1)
+          delta = jnp.transpose(delta, _perm_to(delta.shape, w.shape))
+          w = (w.astype(jnp.float32) + scale * delta).astype(var.value.dtype)
+        merged.append((path, var.replace(w)))
+      jax.block_until_ready([v.value for _, v in merged]); t_merge += time.time() - tm
+      tw = time.time()
+      self.sampler.update_params(nnx.from_flat_state(merged), None)
+      jax.effects_barrier(); t_write += time.time() - tw
+      # Free this layer's on-chip base and merge temps, unless vLLM now holds the very same
+      # buffer (an unchanged leaf whose layout and sharding already match: shared, as in (f)).
+      held = set()
+      for x in jax.tree.leaves(self._vllm_state()):
+        if isinstance(x, jax.Array) and not x.is_deleted():
+          held.add(x.unsafe_buffer_pointer())
+      for (path, var), (_, mv) in zip(group, merged):
+        for arr in {id(mv.value): mv.value, id(var.value): var.value}.values():
+          if arr.is_deleted():
+            continue
+          if arr.unsafe_buffer_pointer() in held:
+            self.shared_leaves = getattr(self, "shared_leaves", 0) + 1
+            continue
+          arr.delete()
+    rec["shared_leaves"] = getattr(self, "shared_leaves", 0); self.shared_leaves = 0
+    rec["merge_s"] = t_merge; rec["vllm_weight_write_s"] = t_write; rec["layers_total_s"] = time.time() - t
+    nnx.update(self.actor, self.base_host)  # the trainer's base is the pinned host copy again
+    t = time.time(); self.eng._anchor_policy_state = nnx.state(self.actor); rec["anchor_s"] = time.time() - t
+    t = time.time(); self.sampler.reinitialize_cache(); jax.effects_barrier(); rec["kv_alloc_s"] = time.time() - t
+    rec["total_s"] = time.time() - t0
+    self.eng.global_steps += 1
+    ev.log("switch:to_rollout", mode="d2d", **{k: round(v, 3) for k, v in rec.items()})
+    self.phase = "rollout"
+
   # ---- hooks ----
   def update_actor(self, *a, **k):
     if self.phase == "rollout":
       waited = self._wait_for_rollout()
       self.ev.log("rollout_done", wait_s=round(waited, 3))
-      self.to_train()
+      self.to_train_d2d() if self.mode == "d2d" else self.to_train()
     return self._orig_update(*a, **k)
 
-  def sync_weights(self):
-    self.to_rollout()
+  def sync_weights(self, *a, **k):
+    self.to_rollout_d2d() if self.mode == "d2d" else self.to_rollout()
 
 
 def install(rl_engine, learner, mode, events, games_per_step, mesh, lora_alpha=32.0):
