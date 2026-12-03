@@ -71,6 +71,9 @@ arg_parser.add_argument("--rollout_engine", default="vllm", choices=["vllm", "va
 arg_parser.add_argument("--donate_model", type=int, default=0,
                         help="1: donate the model to Tunix's jitted train step, so the frozen base is "
                              "aliased instead of copied (P4b: nnx.jit over the module needs ~18 GB).")
+arg_parser.add_argument("--free_shm", type=int, default=0,
+                        help="1: once the actor and vLLM have loaded, keep the checkpoint only on disk "
+                             "(/content/rl/hf) and free the /dev/shm copy (about 9.8 GB of host RAM).")
 arg_parser.add_argument("--offload_to_cpu", action="store_true", help="Tunix ClusterConfig.offload_to_cpu.")
 arg_parser.add_argument("--timeshare", default="none", choices=["none", "naive", "fast"],
                         help="Trainer and vLLM take turns on the chip (rl/timeshare.py).")
@@ -422,6 +425,17 @@ events.log("before_rl_engine")
 rl_engine = rl_engine_lib.RLEngine(
     actor=actor, reference=reference, tokenizer=tokenizer, cluster_config=cluster_config)
 events.log("rl_engine_ready")
+import gc
+gc.collect()
+events.log("after_gc")
+if args.free_shm:
+  import shutil, subprocess
+  shm = os.environ.get("HF_HUB_CACHE", "/dev/shm/hf")
+  if shm.startswith("/dev/shm"):
+    if not os.path.exists("/content/rl/hf/models--google--gemma-4-E2B-it"):
+      subprocess.run(["cp", "-a", shm + "/.", "/content/rl/hf/"], check=True)
+    shutil.rmtree(shm, ignore_errors=True)
+    events.log("shm_checkpoint_freed")
 if args.timeshare != "none":
   timeshare.install(rl_engine, None, mode=args.timeshare, events=events,
                     games_per_step=args.batch_size * args.num_generations, mesh=mesh,

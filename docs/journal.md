@@ -189,3 +189,17 @@ path (an old config raises `TypeError`), in a commit titled only "Code update"; 
 itself is the old default for this recipe. Logged as U7 in docs/upstream.md (low priority:
 deprecate first or accept and warn). Any key dropped later gets a row here before a run whose
 numbers go in the post.
+
+### Host RAM guard (15:19 UTC)
+
+Host RAM is the next constraint (47 GB host). During (e)'s vLLM load at 15:19: trainer process
+VmRSS 35.7 GiB = RssAnon 26.1 GiB (Python, the parked pinned frozen base 8.66 GiB, vLLM's load
+path, XLA) + RssShmem 8.9 GiB (the mmapped /dev/shm checkpoint, the same pages as the 9.8 GB in
+/dev/shm, not extra) + file 0.7 GiB; MemAvailable 9.5 GiB.
+- scripts/hostguard.sh on the runtime: if MemAvailable < 3 GiB, kill the trainer, vLLM and
+  probe processes before the kernel OOM killer or Colab takes the VM, and log it
+  (runs/hostguard.log); also logs the RSS split each minute.
+- Events now carry `host_anon_GiB`, `host_shmem_GiB` and `host_avail_GiB`; the trainer runs
+  `gc.collect()` after the engine is built (`after_gc`), and `--free_shm 1` keeps the checkpoint
+  only on disk (/content/rl/hf) once the actor and vLLM have loaded (run.sh restores /dev/shm for
+  the next job). To use from the next (e) attempt on.

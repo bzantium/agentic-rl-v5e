@@ -10,6 +10,25 @@ import jax
 GiB = 2**30
 
 
+def _host_mem():
+  """This process's RSS split (anonymous: Python, pinned host buffers, XLA; shmem: mmapped
+  /dev/shm checkpoint) and the host's MemAvailable, in GiB."""
+  out = {}
+  try:
+    with open("/proc/self/status") as f:
+      for line in f:
+        k = line.split(":")[0]
+        if k in ("RssAnon", "RssShmem"):
+          out["host_" + k[3:].lower() + "_GiB"] = round(int(line.split()[1]) * 1024 / GiB, 2)
+    with open("/proc/meminfo") as f:
+      for line in f:
+        if line.startswith("MemAvailable:"):
+          out["host_avail_GiB"] = round(int(line.split()[1]) * 1024 / GiB, 2)
+  except OSError:
+    pass
+  return out
+
+
 def _rss_gib():
   try:
     with open("/proc/self/status") as f:
@@ -39,7 +58,7 @@ class Events:
   def log(self, name, **kw):
     used, peak = self.hbm()
     rec = {"event": name, "t": round(time.time(), 3), "s": round(time.time() - self.t0, 3),
-           "step": self.step, "hbm_GiB": used, "hbm_peak_GiB": peak, "host_rss_GiB": _rss_gib(), **kw}
+           "step": self.step, "hbm_GiB": used, "hbm_peak_GiB": peak, "host_rss_GiB": _rss_gib(), **_host_mem(), **kw}
     with self.lock:
       with open(self.path, "a") as f:
         f.write(json.dumps(rec) + "\n")
