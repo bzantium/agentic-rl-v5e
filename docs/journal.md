@@ -175,3 +175,17 @@ queue (e, E1v, P3 at 12,544) started at 14:43.
   trainer now drops options the installed config class lacks and logs them
   (`config_options_dropped`). Both queued runs stopped there at about 30 s; P3 at 12,544 runs
   first, then queue_r3b reruns (e) and E1v.
+
+#### Dropped config keys on Tunix main, checked against its history
+
+Only one key is dropped by `_known_kwargs` for the recipe's settings:
+
+| key | recipe | removed in | what replaced it | main's behavior vs the recipe |
+|---|---|---|---|---|
+| `GRPOConfig.exact_token_continuity` | `True` | google/tunix 866ae419 ("Code update", 2026-11-09; also dropped from `RolloutConfig` in tunix/common/configs.py) | nothing: the continuity path is now unconditional. `TrajectoryCollectEngine` tracks tokens whenever both `tokenizer` and `chat_parser` are given (`_tracks_tokens`, trajectory_collect_engine.py), later turns are prompted with the recorded `prompt_token_ids`, and the GRPO learner always builds `prompt_mask`/`token_mask` by length (agentic_grpo_learner.py) | same as `True`: the agentic learner passes `tokenizer` and `chat_parser` to the engine (agentic_rl_learner.py:635-636), and the recipe sets `return_logprobs=True`, which the removed check required |
+
+So no equivalent needs setting. The removal was a breaking constructor change with no deprecation
+path (an old config raises `TypeError`), in a commit titled only "Code update"; the behavior
+itself is the old default for this recipe. Logged as U7 in docs/upstream.md (low priority:
+deprecate first or accept and warn). Any key dropped later gets a row here before a run whose
+numbers go in the post.

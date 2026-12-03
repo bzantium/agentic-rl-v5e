@@ -98,6 +98,20 @@ where, the workaround here, whether it still reproduces upstream, and a proposed
   (trainable, frozen) states so frozen leaves are inputs only. Possibly also a flax issue: `nnx.jit`
   could skip outputting variables that the function did not change.
 
+## U7. Tunix: `exact_token_continuity` removed from the configs without a deprecation path
+
+- **Project:** google/tunix, removed in 866ae419 (2026-11-09, "Code update"); present at 144717f
+- **Observed:** `GRPOConfig(..., exact_token_continuity=True)` (as the Plane Strike recipe sets it)
+  raises `TypeError: GRPOConfig.__init__() got an unexpected keyword argument
+  'exact_token_continuity'` on main @ 9fab907. The behavior it enabled is now always on when a
+  tokenizer and chat parser are given, so old configs that set it to `True` mean the same thing.
+- **Expected:** accept the key for a release with a deprecation warning (ignore `True`, raise on
+  `False` since that path is gone).
+- **Workaround here:** the trainer drops config keys the installed class lacks and logs them
+  (`config_options_dropped`); checked by hand that main's behavior equals `True` (journal, round 3).
+- **Latest:** reproduces on main @ 9fab907.
+- **Proposed fix:** small PR (accept and warn) or an issue; low priority.
+
 ## Candidates (not confirmed as upstream bugs yet)
 
 - **vLLM init with `load_format=dummy` on host RAM:** the recipe's random-weight vLLM init was
