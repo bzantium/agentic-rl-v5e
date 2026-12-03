@@ -223,3 +223,13 @@ results/raw/e1e_naive_latest_try2_host_oom/):
   (Python, vLLM's load path, warm-up compiles with 16 workers) = more than the host has.
 - Next attempt (queue_r3c, after E1v): `--free_shm 1` (checkpoint on disk only after load, frees
   9.8 GB), gc + `malloc_trim` after the engine is built, 4 warm-up compile workers instead of 16.
+
+### Section 5 direction (user, 15:45 UTC)
+
+Either make Tunix's engine fast with vLLM's patterns (A: `vanilla_v2`, which already has
+continuous batching and a paged KV pool, with one shared copy and LoRA in the forward) or give
+vLLM one weight copy (B: (e2) and (f)). One table, main-run engine = fastest full step that fits.
+Found so far: vanilla_v2 is excluded from sharing for LoRA actors by one condition
+(rl_cluster.py:337-343) and its runner already accepts LoRA-only updates (model_runner.py:510);
+sharing also needs a train step that keeps the frozen base arrays alive (split jit), since the
+donated step (`--donate_model`) replaces them every step. Plan row E1A.
