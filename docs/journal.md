@@ -320,3 +320,12 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   12,544: 737 (24) and 1,276 (64). The 64 number is far above vLLM's and above vanilla_v2's own 24
   number per step, so I don't trust it yet: two reps are too few when the first one compiles; the
   NSTEPS=8 run repeats both. Host RSS of the probe grew to 20.6 GB by the end (outputs kept).
+- P6 again with num_scheduler_steps 8 (17:11-17:40). No LoRA, two reps: c24 121.8 then 526.2;
+  c64 833.2 then 3,660.0. LoRA r16 in the forward, three reps: c24 98.8, 392.7, 2,006.2; c64 640.6,
+  3,623.0, 3,622.5. So the first two calls at a new concurrency still compile (about 500 s and
+  100 s at c24; the persistent compile cache did not remove it), and the steady state is the third
+  rep at c24 and the second and third at c64, which agree to 0.1%. Steady vanilla_v2 with LoRA:
+  about 2,000 tok/s at 24 and 3,620 at 64, against vLLM 0.34's 737 and 1,276 (P3, same model,
+  length 12,544, 2,048 tokens per request with EOS ignored). The c64 numbers with and without LoRA
+  are within 1%. HBM: 14.17 GiB in use after engine build, peak 14.40 GiB. Host RSS of the probe
+  process grows during the runs (22.7 GB at the end of the LoRA run), to watch in E1A.
