@@ -127,3 +127,23 @@ scripts/colab_pull.sh mirrors /content/rl/runs every 90 s into .cache/runs_mirro
 loss costs at most 90 s of logs. If this runtime also dies within an hour with the kernel busy,
 the idle guess is wrong; stop retrying and report.
 Units so far: at most 3.8 + 0.5 + running h, so at most about 22 units by 13:13 at 5 units/h.
+
+### Third runtime loss (about 13:44 UTC): retries stopped
+
+- r-b74890c5: created 13:10 (uptime 3 min at 13:13), last keepalive line 13:43:38, gone by 13:48.
+  Lifetime about 34 min, with the kernel busy the whole time (the keepalive cell was running).
+  So the idle-kernel guess is wrong.
+- It died about 25 s after `e1e_naive_latest` loaded the actor (host RSS 16.6 GiB; /dev/shm holds
+  the 10 GB model). r-ae65372d died during P3 (vLLM alone), not during a trainer run, so host RAM
+  is not a consistent explanation either.
+- What the three have in common: vr-dff3 was allocated by the user in the Colab web UI and lived
+  3 to 4 h; both runtimes created through the Colab MCP API (`create_runtime`) died about 30 to 34
+  min after creation, whatever ran on them. Best guess: an API-created runtime needs a client
+  keepalive that the web frontend sends and the MCP tools don't (or a short lease for API-created
+  TPU runtimes); `get_runtime` was not called on them between creation and death, so a token
+  refresh as keepalive is untested.
+- Saved before the loss by the 90 s mirror: P4b at 11,776 tokens (donated 4.78 GiB; split 4.78
+  GiB, 1.98 s), the full P3 on vLLM 0.34 (results/raw/latest_probes/). Not run: (e) and E1v on
+  the latest stack.
+- Stopped re-requesting (third loss within an hour); reported for a user decision.
+- Units: at most about 3.8 + 0.6 + 0.6 = 5 h, at most about 25 units at 5 units/h.

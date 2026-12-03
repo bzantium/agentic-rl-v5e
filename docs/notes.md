@@ -18,3 +18,34 @@
   mode to batch concurrent games; the `vanilla` engine would run games one call at a time.
 - Gemma 4 E2B text weights: 4.65B params, 8.66 GiB bf16, of which the per-layer embedding table
   (PLE) is 2.35B params (4.38 GiB), a lookup used once per token.
+
+## vLLM 0.34 vs 0.29 decode throughput (P3, offline log diff, 2026-12-03)
+
+P3 tok/s (2,048 new tokens per request, two identical reps):
+
+| concurrency | 0.29.0 | 0.34.0 | change |
+|---:|---:|---:|---:|
+| 1 | 122 | 119 | -2% |
+| 8 | 732 | 677 | -7.5% |
+| 16 | 1,088 | 981 | -10% |
+| 24 | 734 | 688 | -6% |
+| 32 | 890 | 824 | -7% |
+| 64 | 1,281 | 1,145 | -11% |
+
+Engine config from the logs is the same on both: max_num_seqs 64, max_num_batched_tokens 8192,
+chunked prefill on, block_size 16, LBNHC KV layout, FLASH_ATTN on TPU, KV pool 321,344 tokens
+(20,084 blocks; 0.34 reports it as "TPU KV cache size", same number), token paddings
+16..8192, request paddings [8, 16, 32, 64], attention request padding [64], 41 precompiled
+sampler variants each.
+
+One difference, and it is mine: `max_model_len` was 12,544 in the 0.29 run and 16,384 in the 0.34
+run (the probe batch passed 16384). With 16-token blocks that is 784 vs 1,024 page-table entries
+per request, and the ragged paged attention kernel walks per-request page tables every decode
+step, so the extra cost would scale with the number of requests: the pattern seen (gap grows with
+concurrency). Not yet confirmed: the check is 0.34 at max_model_len 12,544 (and 0.29 at 16,384),
+concurrency 16, about 20 min of chip time each including engine start. Also not visible in 0.34's
+log: the "Using default RPA kernel" line 0.29 prints, so the kernel choice could differ; a jax
+profile of one decode window at 16 requests would show it. Both pending a runtime.
+
+For the post: rollout numbers come from the stack the main run uses (latest), with the recipe's
+max_model_len (512 + 11,776 + 256 = 12,544); at most one line on this.
