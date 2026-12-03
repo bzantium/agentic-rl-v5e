@@ -1,0 +1,850 @@
+................FFFFFFFFFFFFFFF.FF....                                   [100%]
+=================================== FAILURES ===================================
+_____________________ PagedAttentionTpuTest.test_decode_2d _____________________
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_decode_2d>
+num_seqs = 64
+
+    @parameterized.named_parameters(("3d", 4), ("2d", 64))
+    def test_decode(self, num_seqs):
+      kv_lens = [(7 * i) % 120 + 1 for i in range(num_seqs)]
+>     self._check(_inputs([1] * num_seqs, kv_lens), decode_only=True)
+
+paged_attention_test.py:100: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_decode_2d>
+inputs = {'queries': Array([[[-0.191406, -0.0198975, 1.6875, ..., -0.859375, -0.19043,
+         1.51562],
+        [0.161133, 1...., -1.01562,
+         -0.671875]]], dtype=bfloat16), 'kv_cache': Array(shape=(515, 16, 4, 2, 128), dtype=bfloat16), ...}
+kwargs = {'decode_only': True}
+
+    def _check(self, inputs, **kwargs):
+      mesh = _one_device_mesh(self._BACKEND)
+      run = lambda backend: jax.jit(
+          lambda x: paged_attention.paged_attention(
+              **x, cache_name=_CACHE, mesh=mesh, backend=backend, **kwargs))(
+                  inputs)
+      gpu_out, gpu_cache = run(self._BACKEND)
+      ref_out, ref_cache = run("cpu")  # Pure-JAX path, on the same device.
+      np.testing.assert_array_equal(np.asarray(gpu_cache), np.asarray(ref_cache))
+>     np.testing.assert_allclose(np.asarray(gpu_out, np.float32),
+                                 np.asarray(ref_out, np.float32),
+                                 rtol=2e-2, atol=2e-2)
+E     AssertionError: 
+E     Not equal to tolerance rtol=0.02, atol=0.02
+E     
+E     Mismatched elements: 837 / 65536 (1.28%)
+E     Max absolute difference among violations: 0.1015625
+E     Max relative difference among violations: 29.42236
+E      ACTUAL: array([[[ 0.398438,  0.259766,  0.398438, ..., -0.789062, -0.486328,
+E              -0.466797],
+E             [ 0.398438,  0.259766,  0.398438, ..., -0.789062, -0.486328,...
+E      DESIRED: array([[[ 0.398438,  0.259766,  0.398438, ..., -0.789062, -0.486328,
+E              -0.466797],
+E             [ 0.398438,  0.259766,  0.398438, ..., -0.789062, -0.486328,...
+
+paged_attention_test.py:85: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  absl:op.py:604 Autotuning cache miss for PallasTpuBatchedRpa(config=None, bypass_device_check=False, vjp=None) on TPU v5 lite with key {"queries":"bf16[64,8,128]","keys":"bf16[64,4,128]","values":"bf16[64,4,128]","kv_cache":"bf16[515,16,4,2,128]","kv_lens":"i32[64]","page_indices":"i32[512]","cu_q_lens":"i32[65]","distribution":"i32[3]","attention_scope":"FULL","chunk_prefill_size":null,"cp_group_size":null,"cp_rank":null,"debug_mode":false,"decode_block_sizes":null,"decode_query_size":1,"k_scale":null,"kv_layout":"HEAD_ALONG_SUBLANE","mask_value":null,"out_dtype":null,"prefill_block_sizes":null,"q_scale":null,"return_lse":false,"return_residuals":false,"skip_kv_update":false,"sliding_window":null,"sm_scale":1.0,"soft_cap":null,"use_causal_mask":true,"v_scale":null,"vmem_limit_bytes":null}
+_____________________ PagedAttentionTpuTest.test_decode_3d _____________________
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_decode_3d>
+num_seqs = 4
+
+    @parameterized.named_parameters(("3d", 4), ("2d", 64))
+    def test_decode(self, num_seqs):
+      kv_lens = [(7 * i) % 120 + 1 for i in range(num_seqs)]
+>     self._check(_inputs([1] * num_seqs, kv_lens), decode_only=True)
+
+paged_attention_test.py:100: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_decode_3d>
+inputs = {'queries': Array([[[0.0942383, -0.742188, -0.921875, ..., -0.289062, 0.0834961,
+         -0.847656],
+        [-0.5117...726562, -1.34375, 0.730469]]],      dtype=bfloat16), 'kv_cache': Array(shape=(35, 16, 4, 2, 128), dtype=bfloat16), ...}
+kwargs = {'decode_only': True}
+
+    def _check(self, inputs, **kwargs):
+      mesh = _one_device_mesh(self._BACKEND)
+      run = lambda backend: jax.jit(
+          lambda x: paged_attention.paged_attention(
+              **x, cache_name=_CACHE, mesh=mesh, backend=backend, **kwargs))(
+                  inputs)
+      gpu_out, gpu_cache = run(self._BACKEND)
+      ref_out, ref_cache = run("cpu")  # Pure-JAX path, on the same device.
+      np.testing.assert_array_equal(np.asarray(gpu_cache), np.asarray(ref_cache))
+>     np.testing.assert_allclose(np.asarray(gpu_out, np.float32),
+                                 np.asarray(ref_out, np.float32),
+                                 rtol=2e-2, atol=2e-2)
+E     AssertionError: 
+E     Not equal to tolerance rtol=0.02, atol=0.02
+E     
+E     Mismatched elements: 45 / 4096 (1.1%)
+E     Max absolute difference among violations: 0.09375
+E     Max relative difference among violations: 12.871922
+E      ACTUAL: array([[[-0.617188, -0.149414,  0.025879, ..., -0.832031, -2.03125 ,
+E               0.503906],
+E             [-0.617188, -0.149414,  0.025879, ..., -0.832031, -2.03125 ,...
+E      DESIRED: array([[[-0.617188, -0.149414,  0.025879, ..., -0.832031, -2.03125 ,
+E               0.503906],
+E             [-0.617188, -0.149414,  0.025879, ..., -0.832031, -2.03125 ,...
+
+paged_attention_test.py:85: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  absl:op.py:604 Autotuning cache miss for PallasTpuBatchedRpa(config=None, bypass_device_check=False, vjp=None) on TPU v5 lite with key {"queries":"bf16[4,8,128]","keys":"bf16[4,4,128]","values":"bf16[4,4,128]","kv_cache":"bf16[35,16,4,2,128]","kv_lens":"i32[4]","page_indices":"i32[32]","cu_q_lens":"i32[5]","distribution":"i32[3]","attention_scope":"FULL","chunk_prefill_size":null,"cp_group_size":null,"cp_rank":null,"debug_mode":false,"decode_block_sizes":null,"decode_query_size":1,"k_scale":null,"kv_layout":"HEAD_ALONG_SUBLANE","mask_value":null,"out_dtype":null,"prefill_block_sizes":null,"q_scale":null,"return_lse":false,"return_residuals":false,"skip_kv_update":false,"sliding_window":null,"sm_scale":1.0,"soft_cap":null,"use_causal_mask":true,"v_scale":null,"vmem_limit_bytes":null}
+_ PagedAttentionTpuTest.test_evicted_sliding_window_pages_with_negative_indices _
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_evicted_sliding_window_pages_with_negative_indices>
+
+    def test_evicted_sliding_window_pages_with_negative_indices(self):
+      inputs = _inputs([4, 2], [40, 33], page_size=16, pages_per_seq=4)
+      # Evict the first page of each sequence (positions 0..15 are outside
+      # window=8) by setting its page-table entry to -1.
+      table = np.asarray(inputs["metadata"].page_indices[_CACHE]).copy()
+      table[:, 0] = -1
+      inputs["metadata"] = inputs["metadata"].replace(
+          page_indices={_CACHE: jnp.asarray(table)}
+      )
+>     self._check(inputs, sliding_window=8)
+
+paged_attention_test.py:119: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_evicted_sliding_window_pages_with_negative_indices>
+inputs = {'queries': Array([[[0.945312, -0.703125, -1.26562, ..., 0.359375, 1.32031,
+         -0.013916],
+        [1.03906, 1.3...656],
+          [0.914062, 0.453125, 0.535156, ..., 0.242188, -1.05469,
+           0.691406]]]]], dtype=bfloat16), ...}
+kwargs = {'sliding_window': 8}
+
+    def _check(self, inputs, **kwargs):
+      mesh = _one_device_mesh(self._BACKEND)
+      run = lambda backend: jax.jit(
+          lambda x: paged_attention.paged_attention(
+              **x, cache_name=_CACHE, mesh=mesh, backend=backend, **kwargs))(
+                  inputs)
+      gpu_out, gpu_cache = run(self._BACKEND)
+      ref_out, ref_cache = run("cpu")  # Pure-JAX path, on the same device.
+      np.testing.assert_array_equal(np.asarray(gpu_cache), np.asarray(ref_cache))
+>     np.testing.assert_allclose(np.asarray(gpu_out, np.float32),
+                                 np.asarray(ref_out, np.float32),
+                                 rtol=2e-2, atol=2e-2)
+E     AssertionError: 
+E     Not equal to tolerance rtol=0.02, atol=0.02
+E     
+E     Mismatched elements: 71 / 6144 (1.16%)
+E     Max absolute difference among violations: 0.1015625
+E     Max relative difference among violations: 5.5346537
+E      ACTUAL: array([[[ 6.933594e-02, -1.132812e+00, -1.357422e-01, ...,
+E              -1.289062e+00, -7.500000e-01,  1.007812e+00],
+E             [-1.894531e-01, -1.132812e+00,  4.511719e-01, ...,...
+E      DESIRED: array([[[ 6.933594e-02, -1.140625e+00, -1.357422e-01, ...,
+E              -1.289062e+00, -7.539062e-01,  1.007812e+00],
+E             [-1.894531e-01, -1.132812e+00,  4.511719e-01, ...,...
+
+paged_attention_test.py:85: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  absl:op.py:604 Autotuning cache miss for PallasTpuBatchedRpa(config=None, bypass_device_check=False, vjp=None) on TPU v5 lite with key {"queries":"bf16[6,8,128]","keys":"bf16[6,4,128]","values":"bf16[6,4,128]","kv_cache":"bf16[11,16,4,2,128]","kv_lens":"i32[2]","page_indices":"i32[8]","cu_q_lens":"i32[3]","distribution":"i32[3]","attention_scope":"FULL","chunk_prefill_size":null,"cp_group_size":null,"cp_rank":null,"debug_mode":false,"decode_block_sizes":null,"decode_query_size":1,"k_scale":null,"kv_layout":"HEAD_ALONG_SUBLANE","mask_value":null,"out_dtype":null,"prefill_block_sizes":null,"q_scale":null,"return_lse":false,"return_residuals":false,"skip_kv_update":false,"sliding_window":8,"sm_scale":1.0,"soft_cap":null,"use_causal_mask":true,"v_scale":null,"vmem_limit_bytes":null}
+________________ PagedAttentionTpuTest.test_gemma4_e2b_layers0 _________________
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_gemma4_e2b_layers0>
+head_dim = 256, sliding_window = 512, num_kv_heads = 1
+
+    @parameterized.parameters(
+        dict(head_dim=256, sliding_window=512, num_kv_heads=1),
+        dict(head_dim=512, sliding_window=None, num_kv_heads=1),
+    )
+    def test_gemma4_e2b_layers(self, head_dim, sliding_window, num_kv_heads):
+      # Gemma 4 E2B: 8 query heads, one KV head, sliding layers at head_dim
+      # 256 (window 512), global layers at 512, softmax scale 1.
+      for q_lens, kv_lens in (([5, 23, 1, 11], [40, 33, 8, 17]),
+                              ([1, 1, 1, 1], [300, 70, 9, 600])):
+>       self._check(
+            _inputs(q_lens, kv_lens, num_q_heads=8, num_kv_heads=num_kv_heads,
+                    head_dim=head_dim, pages_per_seq=48),
+            sliding_window=sliding_window, sm_scale=1.0)
+
+paged_attention_test.py:174: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_gemma4_e2b_layers0>
+inputs = {'queries': Array([[[0.339844, 0.423828, 0.371094, ..., -0.582031, 0.53125,
+         0.0888672],
+        [1.59375, -1....6, 0.628906,
+         0.333984]]], dtype=bfloat16), 'kv_cache': Array(shape=(195, 16, 1, 2, 256), dtype=bfloat16), ...}
+kwargs = {'sliding_window': 512, 'sm_scale': 1.0}
+
+    def _check(self, inputs, **kwargs):
+      mesh = _one_device_mesh(self._BACKEND)
+      run = lambda backend: jax.jit(
+          lambda x: paged_attention.paged_attention(
+              **x, cache_name=_CACHE, mesh=mesh, backend=backend, **kwargs))(
+                  inputs)
+      gpu_out, gpu_cache = run(self._BACKEND)
+      ref_out, ref_cache = run("cpu")  # Pure-JAX path, on the same device.
+      np.testing.assert_array_equal(np.asarray(gpu_cache), np.asarray(ref_cache))
+>     np.testing.assert_allclose(np.asarray(gpu_out, np.float32),
+                                 np.asarray(ref_out, np.float32),
+                                 rtol=2e-2, atol=2e-2)
+E     AssertionError: 
+E     Not equal to tolerance rtol=0.02, atol=0.02
+E     
+E     Mismatched elements: 1125 / 81920 (1.37%)
+E     Max absolute difference among violations: 0.1328125
+E     Max relative difference among violations: 221.69919
+E      ACTUAL: array([[[ 1.039062,  0.359375,  0.914062, ...,  0.118652, -1.820312,
+E              -0.425781],
+E             [ 0.5625  ,  0.402344, -0.207031, ...,  1.804688,  0.335938,...
+E      DESIRED: array([[[ 1.039062,  0.359375,  0.914062, ...,  0.118652, -1.820312,
+E              -0.425781],
+E             [ 0.5625  ,  0.402344, -0.207031, ...,  1.804688,  0.335938,...
+
+paged_attention_test.py:85: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  absl:op.py:604 Autotuning cache miss for PallasTpuBatchedRpa(config=None, bypass_device_check=False, vjp=None) on TPU v5 lite with key {"queries":"bf16[40,8,256]","keys":"bf16[40,1,256]","values":"bf16[40,1,256]","kv_cache":"bf16[195,16,1,2,256]","kv_lens":"i32[4]","page_indices":"i32[192]","cu_q_lens":"i32[5]","distribution":"i32[3]","attention_scope":"FULL","chunk_prefill_size":null,"cp_group_size":null,"cp_rank":null,"debug_mode":false,"decode_block_sizes":null,"decode_query_size":1,"k_scale":null,"kv_layout":"HEAD_ALONG_SUBLANE","mask_value":null,"out_dtype":null,"prefill_block_sizes":null,"q_scale":null,"return_lse":false,"return_residuals":false,"skip_kv_update":false,"sliding_window":512,"sm_scale":1.0,"soft_cap":null,"use_causal_mask":true,"v_scale":null,"vmem_limit_bytes":null}
+________________ PagedAttentionTpuTest.test_gemma4_e2b_layers1 _________________
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_gemma4_e2b_layers1>
+head_dim = 512, sliding_window = None, num_kv_heads = 1
+
+    @parameterized.parameters(
+        dict(head_dim=256, sliding_window=512, num_kv_heads=1),
+        dict(head_dim=512, sliding_window=None, num_kv_heads=1),
+    )
+    def test_gemma4_e2b_layers(self, head_dim, sliding_window, num_kv_heads):
+      # Gemma 4 E2B: 8 query heads, one KV head, sliding layers at head_dim
+      # 256 (window 512), global layers at 512, softmax scale 1.
+      for q_lens, kv_lens in (([5, 23, 1, 11], [40, 33, 8, 17]),
+                              ([1, 1, 1, 1], [300, 70, 9, 600])):
+>       self._check(
+            _inputs(q_lens, kv_lens, num_q_heads=8, num_kv_heads=num_kv_heads,
+                    head_dim=head_dim, pages_per_seq=48),
+            sliding_window=sliding_window, sm_scale=1.0)
+
+paged_attention_test.py:174: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_gemma4_e2b_layers1>
+inputs = {'queries': Array([[[0.339844, 0.423828, 0.371094, ..., 1.45312, -0.519531,
+         -0.542969],
+        [1.36719, 0.5...32031, 0.287109, 0.949219]]],      dtype=bfloat16), 'kv_cache': Array(shape=(195, 16, 1, 2, 512), dtype=bfloat16), ...}
+kwargs = {'sliding_window': None, 'sm_scale': 1.0}
+
+    def _check(self, inputs, **kwargs):
+      mesh = _one_device_mesh(self._BACKEND)
+      run = lambda backend: jax.jit(
+          lambda x: paged_attention.paged_attention(
+              **x, cache_name=_CACHE, mesh=mesh, backend=backend, **kwargs))(
+                  inputs)
+      gpu_out, gpu_cache = run(self._BACKEND)
+      ref_out, ref_cache = run("cpu")  # Pure-JAX path, on the same device.
+      np.testing.assert_array_equal(np.asarray(gpu_cache), np.asarray(ref_cache))
+>     np.testing.assert_allclose(np.asarray(gpu_out, np.float32),
+                                 np.asarray(ref_out, np.float32),
+                                 rtol=2e-2, atol=2e-2)
+E     AssertionError: 
+E     Not equal to tolerance rtol=0.02, atol=0.02
+E     
+E     Mismatched elements: 4611 / 163840 (2.81%)
+E     Max absolute difference among violations: 0.28198242
+E     Max relative difference among violations: 659457.
+E      ACTUAL: array([[[-1.28125 , -1.765625,  1.      , ..., -0.65625 , -1.460938,
+E               0.6875  ],
+E             [ 0.679688,  1.40625 , -0.285156, ...,  0.832031, -0.10498 ,...
+E      DESIRED: array([[[-1.28125 , -1.765625,  1.      , ..., -0.65625 , -1.460938,
+E               0.6875  ],
+E             [ 0.707031,  1.414062, -0.263672, ...,  0.785156, -0.09375 ,...
+
+paged_attention_test.py:85: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  absl:op.py:604 Autotuning cache miss for PallasTpuBatchedRpa(config=None, bypass_device_check=False, vjp=None) on TPU v5 lite with key {"queries":"bf16[40,8,512]","keys":"bf16[40,1,512]","values":"bf16[40,1,512]","kv_cache":"bf16[195,16,1,2,512]","kv_lens":"i32[4]","page_indices":"i32[192]","cu_q_lens":"i32[5]","distribution":"i32[3]","attention_scope":"FULL","chunk_prefill_size":null,"cp_group_size":null,"cp_rank":null,"debug_mode":false,"decode_block_sizes":null,"decode_query_size":1,"k_scale":null,"kv_layout":"HEAD_ALONG_SUBLANE","mask_value":null,"out_dtype":null,"prefill_block_sizes":null,"q_scale":null,"return_lse":false,"return_residuals":false,"skip_kv_update":false,"sliding_window":null,"sm_scale":1.0,"soft_cap":null,"use_causal_mask":true,"v_scale":null,"vmem_limit_bytes":null}
+_________________ PagedAttentionTpuTest.test_gemma4_head_dims0 _________________
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_gemma4_head_dims0>
+head_dim = 256
+
+    @parameterized.parameters(256, 512)
+    def test_gemma4_head_dims(self, head_dim):
+>     self._check(_inputs([5, 23], head_dim=head_dim))
+
+paged_attention_test.py:135: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_gemma4_head_dims0>
+inputs = {'queries': Array([[[-0.21875, -1.24219, -0.730469, ..., -0.609375, -0.185547,
+         -1.41406],
+        [-0.828125,..., 0.237305,
+         -0.0102539]]], dtype=bfloat16), 'kv_cache': Array(shape=(19, 16, 4, 2, 256), dtype=bfloat16), ...}
+kwargs = {}
+
+    def _check(self, inputs, **kwargs):
+      mesh = _one_device_mesh(self._BACKEND)
+      run = lambda backend: jax.jit(
+          lambda x: paged_attention.paged_attention(
+              **x, cache_name=_CACHE, mesh=mesh, backend=backend, **kwargs))(
+                  inputs)
+      gpu_out, gpu_cache = run(self._BACKEND)
+      ref_out, ref_cache = run("cpu")  # Pure-JAX path, on the same device.
+      np.testing.assert_array_equal(np.asarray(gpu_cache), np.asarray(ref_cache))
+>     np.testing.assert_allclose(np.asarray(gpu_out, np.float32),
+                                 np.asarray(ref_out, np.float32),
+                                 rtol=2e-2, atol=2e-2)
+E     AssertionError: 
+E     Not equal to tolerance rtol=0.02, atol=0.02
+E     
+E     Mismatched elements: 221 / 57344 (0.385%)
+E     Max absolute difference among violations: 0.09570312
+E     Max relative difference among violations: 120.51381
+E      ACTUAL: array([[[-0.40625 ,  1.679688, -2.078125, ..., -0.108887,  1.210938,
+E              -0.542969],
+E             [-0.40625 ,  1.679688, -2.078125, ..., -0.108887,  1.210938,...
+E      DESIRED: array([[[-0.40625 ,  1.679688, -2.078125, ..., -0.108887,  1.210938,
+E              -0.542969],
+E             [-0.40625 ,  1.679688, -2.078125, ..., -0.108887,  1.210938,...
+
+paged_attention_test.py:85: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  absl:op.py:604 Autotuning cache miss for PallasTpuBatchedRpa(config=None, bypass_device_check=False, vjp=None) on TPU v5 lite with key {"queries":"bf16[28,8,256]","keys":"bf16[28,4,256]","values":"bf16[28,4,256]","kv_cache":"bf16[19,16,4,2,256]","kv_lens":"i32[2]","page_indices":"i32[16]","cu_q_lens":"i32[3]","distribution":"i32[3]","attention_scope":"FULL","chunk_prefill_size":null,"cp_group_size":null,"cp_rank":null,"debug_mode":false,"decode_block_sizes":null,"decode_query_size":1,"k_scale":null,"kv_layout":"HEAD_ALONG_SUBLANE","mask_value":null,"out_dtype":null,"prefill_block_sizes":null,"q_scale":null,"return_lse":false,"return_residuals":false,"skip_kv_update":false,"sliding_window":null,"sm_scale":1.0,"soft_cap":null,"use_causal_mask":true,"v_scale":null,"vmem_limit_bytes":null}
+_________________ PagedAttentionTpuTest.test_gemma4_head_dims1 _________________
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_gemma4_head_dims1>
+head_dim = 512
+
+    @parameterized.parameters(256, 512)
+    def test_gemma4_head_dims(self, head_dim):
+>     self._check(_inputs([5, 23], head_dim=head_dim))
+
+paged_attention_test.py:135: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_gemma4_head_dims1>
+inputs = {'queries': Array([[[-0.21875, -1.24219, -0.730469, ..., -0.742188, -0.237305,
+         0.738281],
+        [-0.511719,...6, 0.765625,
+         -0.730469]]], dtype=bfloat16), 'kv_cache': Array(shape=(19, 16, 4, 2, 512), dtype=bfloat16), ...}
+kwargs = {}
+
+    def _check(self, inputs, **kwargs):
+      mesh = _one_device_mesh(self._BACKEND)
+      run = lambda backend: jax.jit(
+          lambda x: paged_attention.paged_attention(
+              **x, cache_name=_CACHE, mesh=mesh, backend=backend, **kwargs))(
+                  inputs)
+      gpu_out, gpu_cache = run(self._BACKEND)
+      ref_out, ref_cache = run("cpu")  # Pure-JAX path, on the same device.
+      np.testing.assert_array_equal(np.asarray(gpu_cache), np.asarray(ref_cache))
+>     np.testing.assert_allclose(np.asarray(gpu_out, np.float32),
+                                 np.asarray(ref_out, np.float32),
+                                 rtol=2e-2, atol=2e-2)
+E     AssertionError: 
+E     Not equal to tolerance rtol=0.02, atol=0.02
+E     
+E     Mismatched elements: 1081 / 114688 (0.943%)
+E     Max absolute difference among violations: 0.21289062
+E     Max relative difference among violations: 55.32
+E      ACTUAL: array([[[ 0.914062, -0.236328,  0.164062, ...,  0.925781,  1.242188,
+E               1.65625 ],
+E             [ 0.914062, -0.236328,  0.164062, ...,  0.925781,  1.242188,...
+E      DESIRED: array([[[ 0.914062, -0.236328,  0.164062, ...,  0.925781,  1.242188,
+E               1.65625 ],
+E             [ 0.914062, -0.236328,  0.164062, ...,  0.925781,  1.242188,...
+
+paged_attention_test.py:85: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  absl:op.py:604 Autotuning cache miss for PallasTpuBatchedRpa(config=None, bypass_device_check=False, vjp=None) on TPU v5 lite with key {"queries":"bf16[28,8,512]","keys":"bf16[28,4,512]","values":"bf16[28,4,512]","kv_cache":"bf16[19,16,4,2,512]","kv_lens":"i32[2]","page_indices":"i32[16]","cu_q_lens":"i32[3]","distribution":"i32[3]","attention_scope":"FULL","chunk_prefill_size":null,"cp_group_size":null,"cp_rank":null,"debug_mode":false,"decode_block_sizes":null,"decode_query_size":1,"k_scale":null,"kv_layout":"HEAD_ALONG_SUBLANE","mask_value":null,"out_dtype":null,"prefill_block_sizes":null,"q_scale":null,"return_lse":false,"return_residuals":false,"skip_kv_update":false,"sliding_window":null,"sm_scale":1.0,"soft_cap":null,"use_causal_mask":true,"v_scale":null,"vmem_limit_bytes":null}
+__________________ PagedAttentionTpuTest.test_head_geometry0 ___________________
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_head_geometry0>
+num_q_heads = 8, num_kv_heads = 8
+
+    @parameterized.parameters((8, 8), (8, 1), (16, 2))
+    def test_head_geometry(self, num_q_heads, num_kv_heads):
+>     self._check(_inputs([5, 23], num_q_heads=num_q_heads,
+                          num_kv_heads=num_kv_heads))
+
+paged_attention_test.py:130: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_head_geometry0>
+inputs = {'queries': Array([[[-0.21875, -1.24219, -0.730469, ..., -2.35938, 1.22656,
+         0.339844],
+        [0.423828, 0.3...-1.3125, 1.51562, 0.695312]]],      dtype=bfloat16), 'kv_cache': Array(shape=(19, 16, 8, 2, 128), dtype=bfloat16), ...}
+kwargs = {}
+
+    def _check(self, inputs, **kwargs):
+      mesh = _one_device_mesh(self._BACKEND)
+      run = lambda backend: jax.jit(
+          lambda x: paged_attention.paged_attention(
+              **x, cache_name=_CACHE, mesh=mesh, backend=backend, **kwargs))(
+                  inputs)
+      gpu_out, gpu_cache = run(self._BACKEND)
+      ref_out, ref_cache = run("cpu")  # Pure-JAX path, on the same device.
+      np.testing.assert_array_equal(np.asarray(gpu_cache), np.asarray(ref_cache))
+>     np.testing.assert_allclose(np.asarray(gpu_out, np.float32),
+                                 np.asarray(ref_out, np.float32),
+                                 rtol=2e-2, atol=2e-2)
+E     AssertionError: 
+E     Not equal to tolerance rtol=0.02, atol=0.02
+E     
+E     Mismatched elements: 83 / 28672 (0.289%)
+E     Max absolute difference among violations: 0.0625
+E     Max relative difference among violations: 11.831461
+E      ACTUAL: array([[[-1.429688, -1.679688,  1.023438, ..., -0.263672,  2.      ,
+E               0.039062],
+E             [-0.337891, -0.738281,  1.148438, ...,  0.945312,  0.574219,...
+E      DESIRED: array([[[-1.429688, -1.679688,  1.023438, ..., -0.263672,  2.      ,
+E               0.039062],
+E             [-0.337891, -0.738281,  1.148438, ...,  0.945312,  0.574219,...
+
+paged_attention_test.py:85: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  absl:op.py:604 Autotuning cache miss for PallasTpuBatchedRpa(config=None, bypass_device_check=False, vjp=None) on TPU v5 lite with key {"queries":"bf16[28,8,128]","keys":"bf16[28,8,128]","values":"bf16[28,8,128]","kv_cache":"bf16[19,16,8,2,128]","kv_lens":"i32[2]","page_indices":"i32[16]","cu_q_lens":"i32[3]","distribution":"i32[3]","attention_scope":"FULL","chunk_prefill_size":null,"cp_group_size":null,"cp_rank":null,"debug_mode":false,"decode_block_sizes":null,"decode_query_size":1,"k_scale":null,"kv_layout":"HEAD_ALONG_SUBLANE","mask_value":null,"out_dtype":null,"prefill_block_sizes":null,"q_scale":null,"return_lse":false,"return_residuals":false,"skip_kv_update":false,"sliding_window":null,"sm_scale":1.0,"soft_cap":null,"use_causal_mask":true,"v_scale":null,"vmem_limit_bytes":null}
+__________________ PagedAttentionTpuTest.test_head_geometry1 ___________________
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_head_geometry1>
+num_q_heads = 8, num_kv_heads = 1
+
+    @parameterized.parameters((8, 8), (8, 1), (16, 2))
+    def test_head_geometry(self, num_q_heads, num_kv_heads):
+>     self._check(_inputs([5, 23], num_q_heads=num_q_heads,
+                          num_kv_heads=num_kv_heads))
+
+paged_attention_test.py:130: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_head_geometry1>
+inputs = {'queries': Array([[[-0.21875, -1.24219, -0.730469, ..., -2.35938, 1.22656,
+         0.339844],
+        [0.423828, 0.3...5],
+          [0.0786133, -1.05469, -0.229492, ..., -0.792969, 0.114746,
+           2.65625]]]]], dtype=bfloat16), ...}
+kwargs = {}
+
+    def _check(self, inputs, **kwargs):
+      mesh = _one_device_mesh(self._BACKEND)
+      run = lambda backend: jax.jit(
+          lambda x: paged_attention.paged_attention(
+              **x, cache_name=_CACHE, mesh=mesh, backend=backend, **kwargs))(
+                  inputs)
+      gpu_out, gpu_cache = run(self._BACKEND)
+      ref_out, ref_cache = run("cpu")  # Pure-JAX path, on the same device.
+      np.testing.assert_array_equal(np.asarray(gpu_cache), np.asarray(ref_cache))
+>     np.testing.assert_allclose(np.asarray(gpu_out, np.float32),
+                                 np.asarray(ref_out, np.float32),
+                                 rtol=2e-2, atol=2e-2)
+E     AssertionError: 
+E     Not equal to tolerance rtol=0.02, atol=0.02
+E     
+E     Mismatched elements: 77 / 28672 (0.269%)
+E     Max absolute difference among violations: 0.05859375
+E     Max relative difference among violations: 6.5033555
+E      ACTUAL: array([[[-1.070312, -0.734375, -1.601562, ...,  0.188477, -1.289062,
+E               0.78125 ],
+E             [-1.070312, -0.734375, -1.601562, ...,  0.188477, -1.289062,...
+E      DESIRED: array([[[-1.070312e+00, -7.343750e-01, -1.601562e+00, ...,
+E               1.884766e-01, -1.289062e+00,  7.812500e-01],
+E             [-1.070312e+00, -7.343750e-01, -1.601562e+00, ...,...
+
+paged_attention_test.py:85: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  absl:op.py:604 Autotuning cache miss for PallasTpuBatchedRpa(config=None, bypass_device_check=False, vjp=None) on TPU v5 lite with key {"queries":"bf16[28,8,128]","keys":"bf16[28,1,128]","values":"bf16[28,1,128]","kv_cache":"bf16[19,16,1,2,128]","kv_lens":"i32[2]","page_indices":"i32[16]","cu_q_lens":"i32[3]","distribution":"i32[3]","attention_scope":"FULL","chunk_prefill_size":null,"cp_group_size":null,"cp_rank":null,"debug_mode":false,"decode_block_sizes":null,"decode_query_size":1,"k_scale":null,"kv_layout":"HEAD_ALONG_SUBLANE","mask_value":null,"out_dtype":null,"prefill_block_sizes":null,"q_scale":null,"return_lse":false,"return_residuals":false,"skip_kv_update":false,"sliding_window":null,"sm_scale":1.0,"soft_cap":null,"use_causal_mask":true,"v_scale":null,"vmem_limit_bytes":null}
+__________________ PagedAttentionTpuTest.test_head_geometry2 ___________________
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_head_geometry2>
+num_q_heads = 16, num_kv_heads = 2
+
+    @parameterized.parameters((8, 8), (8, 1), (16, 2))
+    def test_head_geometry(self, num_q_heads, num_kv_heads):
+>     self._check(_inputs([5, 23], num_q_heads=num_q_heads,
+                          num_kv_heads=num_kv_heads))
+
+paged_attention_test.py:130: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_head_geometry2>
+inputs = {'queries': Array([[[-0.21875, -1.24219, -0.730469, ..., -2.35938, 1.22656,
+         0.339844],
+        [0.423828, 0.3...6875],
+          [-1.28125, -0.326172, 0.691406, ..., -1.125, 0.259766,
+           0.361328]]]]], dtype=bfloat16), ...}
+kwargs = {}
+
+    def _check(self, inputs, **kwargs):
+      mesh = _one_device_mesh(self._BACKEND)
+      run = lambda backend: jax.jit(
+          lambda x: paged_attention.paged_attention(
+              **x, cache_name=_CACHE, mesh=mesh, backend=backend, **kwargs))(
+                  inputs)
+      gpu_out, gpu_cache = run(self._BACKEND)
+      ref_out, ref_cache = run("cpu")  # Pure-JAX path, on the same device.
+      np.testing.assert_array_equal(np.asarray(gpu_cache), np.asarray(ref_cache))
+>     np.testing.assert_allclose(np.asarray(gpu_out, np.float32),
+                                 np.asarray(ref_out, np.float32),
+                                 rtol=2e-2, atol=2e-2)
+E     AssertionError: 
+E     Not equal to tolerance rtol=0.02, atol=0.02
+E     
+E     Mismatched elements: 316 / 57344 (0.551%)
+E     Max absolute difference among violations: 0.12695312
+E     Max relative difference among violations: 60.345623
+E      ACTUAL: array([[[ 1.546875, -0.433594, -0.546875, ..., -0.005035, -0.652344,
+E               1.140625],
+E             [ 1.546875, -0.433594, -0.546875, ..., -0.005035, -0.652344,...
+E      DESIRED: array([[[ 1.546875, -0.433594, -0.546875, ..., -0.005035, -0.652344,
+E               1.140625],
+E             [ 1.546875, -0.433594, -0.546875, ..., -0.005035, -0.652344,...
+
+paged_attention_test.py:85: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  absl:op.py:604 Autotuning cache miss for PallasTpuBatchedRpa(config=None, bypass_device_check=False, vjp=None) on TPU v5 lite with key {"queries":"bf16[28,16,128]","keys":"bf16[28,2,128]","values":"bf16[28,2,128]","kv_cache":"bf16[19,16,2,2,128]","kv_lens":"i32[2]","page_indices":"i32[16]","cu_q_lens":"i32[3]","distribution":"i32[3]","attention_scope":"FULL","chunk_prefill_size":null,"cp_group_size":null,"cp_rank":null,"debug_mode":false,"decode_block_sizes":null,"decode_query_size":1,"k_scale":null,"kv_layout":"HEAD_ALONG_SUBLANE","mask_value":null,"out_dtype":null,"prefill_block_sizes":null,"q_scale":null,"return_lse":false,"return_residuals":false,"skip_kv_update":false,"sliding_window":null,"sm_scale":1.0,"soft_cap":null,"use_causal_mask":true,"v_scale":null,"vmem_limit_bytes":null}
+_______________ PagedAttentionTpuTest.test_padding_and_inactive ________________
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_padding_and_inactive>
+
+    def test_padding_and_inactive(self):
+>     self._check(_inputs([6, 10, 4, 4], max_num_tokens=40, active=3))
+
+paged_attention_test.py:103: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_padding_and_inactive>
+inputs = {'queries': Array([[[0.0942383, -0.742188, -0.921875, ..., -0.289062, 0.0834961,
+         -0.847656],
+        [-0.5117...25, -0.065918,
+         1.67188]]], dtype=bfloat16), 'kv_cache': Array(shape=(35, 16, 4, 2, 128), dtype=bfloat16), ...}
+kwargs = {}
+
+    def _check(self, inputs, **kwargs):
+      mesh = _one_device_mesh(self._BACKEND)
+      run = lambda backend: jax.jit(
+          lambda x: paged_attention.paged_attention(
+              **x, cache_name=_CACHE, mesh=mesh, backend=backend, **kwargs))(
+                  inputs)
+      gpu_out, gpu_cache = run(self._BACKEND)
+      ref_out, ref_cache = run("cpu")  # Pure-JAX path, on the same device.
+      np.testing.assert_array_equal(np.asarray(gpu_cache), np.asarray(ref_cache))
+>     np.testing.assert_allclose(np.asarray(gpu_out, np.float32),
+                                 np.asarray(ref_out, np.float32),
+                                 rtol=2e-2, atol=2e-2)
+E     AssertionError: 
+E     Not equal to tolerance rtol=0.02, atol=0.02
+E     
+E     Mismatched elements: 20207 / 40960 (49.3%)
+E     Max absolute difference among violations: 4.71875
+E     Max relative difference among violations: 4.3333335
+E      ACTUAL: array([[[-1.734375,  0.640625, -0.984375, ..., -0.621094,  1.179688,
+E              -0.018555],
+E             [-1.734375,  0.640625, -0.984375, ..., -0.621094,  1.179688,...
+E      DESIRED: array([[[-1.734375,  0.640625, -0.984375, ..., -0.621094,  1.179688,
+E              -0.018555],
+E             [-1.734375,  0.640625, -0.984375, ..., -0.621094,  1.179688,...
+
+paged_attention_test.py:85: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  absl:op.py:604 Autotuning cache miss for PallasTpuBatchedRpa(config=None, bypass_device_check=False, vjp=None) on TPU v5 lite with key {"queries":"bf16[40,8,128]","keys":"bf16[40,4,128]","values":"bf16[40,4,128]","kv_cache":"bf16[35,16,4,2,128]","kv_lens":"i32[4]","page_indices":"i32[32]","cu_q_lens":"i32[5]","distribution":"i32[3]","attention_scope":"FULL","chunk_prefill_size":null,"cp_group_size":null,"cp_rank":null,"debug_mode":false,"decode_block_sizes":null,"decode_query_size":1,"k_scale":null,"kv_layout":"HEAD_ALONG_SUBLANE","mask_value":null,"out_dtype":null,"prefill_block_sizes":null,"q_scale":null,"return_lse":false,"return_residuals":false,"skip_kv_update":false,"sliding_window":null,"sm_scale":1.0,"soft_cap":null,"use_causal_mask":true,"v_scale":null,"vmem_limit_bytes":null}
+______________ PagedAttentionTpuTest.test_prefill_empty_sequence _______________
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_prefill_empty_sequence>
+q_lens = [12, 0, 9, 4], kv_lens = [12, 5, 9, 4]
+
+    @parameterized.named_parameters(
+        ("prefill", [5, 23, 1, 11], None),
+        ("prefill_with_prefix", [8, 8, 8, 8], [40, 33, 8, 17]),
+        ("empty_sequence", [12, 0, 9, 4], [12, 5, 9, 4]),
+    )
+    def test_prefill(self, q_lens, kv_lens):
+>     self._check(_inputs(q_lens, kv_lens))
+
+paged_attention_test.py:95: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_prefill_empty_sequence>
+inputs = {'queries': Array([[[0.0942383, -0.742188, -0.921875, ..., -0.289062, 0.0834961,
+         -0.847656],
+        [-0.5117...44, -1.67969,
+         0.183594]]], dtype=bfloat16), 'kv_cache': Array(shape=(35, 16, 4, 2, 128), dtype=bfloat16), ...}
+kwargs = {}
+
+    def _check(self, inputs, **kwargs):
+      mesh = _one_device_mesh(self._BACKEND)
+      run = lambda backend: jax.jit(
+          lambda x: paged_attention.paged_attention(
+              **x, cache_name=_CACHE, mesh=mesh, backend=backend, **kwargs))(
+                  inputs)
+      gpu_out, gpu_cache = run(self._BACKEND)
+      ref_out, ref_cache = run("cpu")  # Pure-JAX path, on the same device.
+      np.testing.assert_array_equal(np.asarray(gpu_cache), np.asarray(ref_cache))
+>     np.testing.assert_allclose(np.asarray(gpu_out, np.float32),
+                                 np.asarray(ref_out, np.float32),
+                                 rtol=2e-2, atol=2e-2)
+E     AssertionError: 
+E     Not equal to tolerance rtol=0.02, atol=0.02
+E     
+E     Mismatched elements: 61 / 25600 (0.238%)
+E     Max absolute difference among violations: 0.0546875
+E     Max relative difference among violations: 92.94152
+E      ACTUAL: array([[[ 1.304688,  1.9375  ,  0.621094, ...,  0.431641, -0.022095,
+E               0.851562],
+E             [ 1.304688,  1.9375  ,  0.621094, ...,  0.431641, -0.022095,...
+E      DESIRED: array([[[ 1.304688e+00,  1.937500e+00,  6.210938e-01, ...,
+E               4.316406e-01, -2.209473e-02,  8.515625e-01],
+E             [ 1.304688e+00,  1.937500e+00,  6.210938e-01, ...,...
+
+paged_attention_test.py:85: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  absl:op.py:604 Autotuning cache miss for PallasTpuBatchedRpa(config=None, bypass_device_check=False, vjp=None) on TPU v5 lite with key {"queries":"bf16[25,8,128]","keys":"bf16[25,4,128]","values":"bf16[25,4,128]","kv_cache":"bf16[35,16,4,2,128]","kv_lens":"i32[4]","page_indices":"i32[32]","cu_q_lens":"i32[5]","distribution":"i32[3]","attention_scope":"FULL","chunk_prefill_size":null,"cp_group_size":null,"cp_rank":null,"debug_mode":false,"decode_block_sizes":null,"decode_query_size":1,"k_scale":null,"kv_layout":"HEAD_ALONG_SUBLANE","mask_value":null,"out_dtype":null,"prefill_block_sizes":null,"q_scale":null,"return_lse":false,"return_residuals":false,"skip_kv_update":false,"sliding_window":null,"sm_scale":1.0,"soft_cap":null,"use_causal_mask":true,"v_scale":null,"vmem_limit_bytes":null}
+__________________ PagedAttentionTpuTest.test_prefill_prefill __________________
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_prefill_prefill>
+q_lens = [5, 23, 1, 11], kv_lens = None
+
+    @parameterized.named_parameters(
+        ("prefill", [5, 23, 1, 11], None),
+        ("prefill_with_prefix", [8, 8, 8, 8], [40, 33, 8, 17]),
+        ("empty_sequence", [12, 0, 9, 4], [12, 5, 9, 4]),
+    )
+    def test_prefill(self, q_lens, kv_lens):
+>     self._check(_inputs(q_lens, kv_lens))
+
+paged_attention_test.py:95: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_prefill_prefill>
+inputs = {'queries': Array([[[0.0942383, -0.742188, -0.921875, ..., -0.289062, 0.0834961,
+         -0.847656],
+        [-0.5117...25, -0.065918,
+         1.67188]]], dtype=bfloat16), 'kv_cache': Array(shape=(35, 16, 4, 2, 128), dtype=bfloat16), ...}
+kwargs = {}
+
+    def _check(self, inputs, **kwargs):
+      mesh = _one_device_mesh(self._BACKEND)
+      run = lambda backend: jax.jit(
+          lambda x: paged_attention.paged_attention(
+              **x, cache_name=_CACHE, mesh=mesh, backend=backend, **kwargs))(
+                  inputs)
+      gpu_out, gpu_cache = run(self._BACKEND)
+      ref_out, ref_cache = run("cpu")  # Pure-JAX path, on the same device.
+      np.testing.assert_array_equal(np.asarray(gpu_cache), np.asarray(ref_cache))
+>     np.testing.assert_allclose(np.asarray(gpu_out, np.float32),
+                                 np.asarray(ref_out, np.float32),
+                                 rtol=2e-2, atol=2e-2)
+E     AssertionError: 
+E     Not equal to tolerance rtol=0.02, atol=0.02
+E     
+E     Mismatched elements: 157 / 40960 (0.383%)
+E     Max absolute difference among violations: 0.07202148
+E     Max relative difference among violations: 6.078788
+E      ACTUAL: array([[[-1.734375,  0.640625, -0.984375, ..., -0.621094,  1.179688,
+E              -0.018555],
+E             [-1.734375,  0.640625, -0.984375, ..., -0.621094,  1.179688,...
+E      DESIRED: array([[[-1.734375,  0.640625, -0.984375, ..., -0.621094,  1.179688,
+E              -0.018555],
+E             [-1.734375,  0.640625, -0.984375, ..., -0.621094,  1.179688,...
+
+paged_attention_test.py:85: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  absl:op.py:604 Autotuning cache miss for PallasTpuBatchedRpa(config=None, bypass_device_check=False, vjp=None) on TPU v5 lite with key {"queries":"bf16[40,8,128]","keys":"bf16[40,4,128]","values":"bf16[40,4,128]","kv_cache":"bf16[35,16,4,2,128]","kv_lens":"i32[4]","page_indices":"i32[32]","cu_q_lens":"i32[5]","distribution":"i32[3]","attention_scope":"FULL","chunk_prefill_size":null,"cp_group_size":null,"cp_rank":null,"debug_mode":false,"decode_block_sizes":null,"decode_query_size":1,"k_scale":null,"kv_layout":"HEAD_ALONG_SUBLANE","mask_value":null,"out_dtype":null,"prefill_block_sizes":null,"q_scale":null,"return_lse":false,"return_residuals":false,"skip_kv_update":false,"sliding_window":null,"sm_scale":1.0,"soft_cap":null,"use_causal_mask":true,"v_scale":null,"vmem_limit_bytes":null}
+____________ PagedAttentionTpuTest.test_prefill_prefill_with_prefix ____________
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_prefill_prefill_with_prefix>
+q_lens = [8, 8, 8, 8], kv_lens = [40, 33, 8, 17]
+
+    @parameterized.named_parameters(
+        ("prefill", [5, 23, 1, 11], None),
+        ("prefill_with_prefix", [8, 8, 8, 8], [40, 33, 8, 17]),
+        ("empty_sequence", [12, 0, 9, 4], [12, 5, 9, 4]),
+    )
+    def test_prefill(self, q_lens, kv_lens):
+>     self._check(_inputs(q_lens, kv_lens))
+
+paged_attention_test.py:95: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_prefill_prefill_with_prefix>
+inputs = {'queries': Array([[[0.0942383, -0.742188, -0.921875, ..., -0.289062, 0.0834961,
+         -0.847656],
+        [-0.5117...31, -1.51562,
+         -1.99219]]], dtype=bfloat16), 'kv_cache': Array(shape=(35, 16, 4, 2, 128), dtype=bfloat16), ...}
+kwargs = {}
+
+    def _check(self, inputs, **kwargs):
+      mesh = _one_device_mesh(self._BACKEND)
+      run = lambda backend: jax.jit(
+          lambda x: paged_attention.paged_attention(
+              **x, cache_name=_CACHE, mesh=mesh, backend=backend, **kwargs))(
+                  inputs)
+      gpu_out, gpu_cache = run(self._BACKEND)
+      ref_out, ref_cache = run("cpu")  # Pure-JAX path, on the same device.
+      np.testing.assert_array_equal(np.asarray(gpu_cache), np.asarray(ref_cache))
+>     np.testing.assert_allclose(np.asarray(gpu_out, np.float32),
+                                 np.asarray(ref_out, np.float32),
+                                 rtol=2e-2, atol=2e-2)
+E     AssertionError: 
+E     Not equal to tolerance rtol=0.02, atol=0.02
+E     
+E     Mismatched elements: 292 / 32768 (0.891%)
+E     Max absolute difference among violations: 0.078125
+E     Max relative difference among violations: 40.152943
+E      ACTUAL: array([[[ 1.726562e+00, -5.898438e-01, -1.835938e-01, ...,
+E              -8.593750e-01,  3.906250e-01,  2.343750e-01],
+E             [ 6.562500e-01,  1.046875e+00, -3.671875e-01, ...,...
+E      DESIRED: array([[[ 1.726562, -0.589844, -0.183594, ..., -0.859375,  0.390625,
+E               0.234375],
+E             [ 0.652344,  1.039062, -0.361328, ..., -0.472656, -0.898438,...
+
+paged_attention_test.py:85: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  absl:op.py:604 Autotuning cache miss for PallasTpuBatchedRpa(config=None, bypass_device_check=False, vjp=None) on TPU v5 lite with key {"queries":"bf16[32,8,128]","keys":"bf16[32,4,128]","values":"bf16[32,4,128]","kv_cache":"bf16[35,16,4,2,128]","kv_lens":"i32[4]","page_indices":"i32[32]","cu_q_lens":"i32[5]","distribution":"i32[3]","attention_scope":"FULL","chunk_prefill_size":null,"cp_group_size":null,"cp_rank":null,"debug_mode":false,"decode_block_sizes":null,"decode_query_size":1,"k_scale":null,"kv_layout":"HEAD_ALONG_SUBLANE","mask_value":null,"out_dtype":null,"prefill_block_sizes":null,"q_scale":null,"return_lse":false,"return_residuals":false,"skip_kv_update":false,"sliding_window":null,"sm_scale":1.0,"soft_cap":null,"use_causal_mask":true,"v_scale":null,"vmem_limit_bytes":null}
+_____________________ PagedAttentionTpuTest.test_shared_kv _____________________
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_shared_kv>
+
+    def test_shared_kv(self):
+>     self._check(_inputs([5, 23, 1, 11], [40, 33, 8, 17]),
+                  update_kv_cache=False)
+
+paged_attention_test.py:125: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_shared_kv>
+inputs = {'queries': Array([[[0.0942383, -0.742188, -0.921875, ..., -0.289062, 0.0834961,
+         -0.847656],
+        [-0.5117...25, -0.065918,
+         1.67188]]], dtype=bfloat16), 'kv_cache': Array(shape=(35, 16, 4, 2, 128), dtype=bfloat16), ...}
+kwargs = {'update_kv_cache': False}
+
+    def _check(self, inputs, **kwargs):
+      mesh = _one_device_mesh(self._BACKEND)
+      run = lambda backend: jax.jit(
+          lambda x: paged_attention.paged_attention(
+              **x, cache_name=_CACHE, mesh=mesh, backend=backend, **kwargs))(
+                  inputs)
+      gpu_out, gpu_cache = run(self._BACKEND)
+      ref_out, ref_cache = run("cpu")  # Pure-JAX path, on the same device.
+      np.testing.assert_array_equal(np.asarray(gpu_cache), np.asarray(ref_cache))
+>     np.testing.assert_allclose(np.asarray(gpu_out, np.float32),
+                                 np.asarray(ref_out, np.float32),
+                                 rtol=2e-2, atol=2e-2)
+E     AssertionError: 
+E     Not equal to tolerance rtol=0.02, atol=0.02
+E     
+E     Mismatched elements: 315 / 40960 (0.769%)
+E     Max absolute difference among violations: 0.09765625
+E     Max relative difference among violations: 27.234234
+E      ACTUAL: array([[[-1.085938, -1.117188, -0.984375, ...,  0.1875  ,  0.339844,
+E               0.285156],
+E             [-0.566406,  1.789062,  1.367188, ...,  0.478516,  0.460938,...
+E      DESIRED: array([[[-1.085938, -1.117188, -0.984375, ...,  0.186523,  0.341797,
+E               0.283203],
+E             [-0.570312,  1.796875,  1.382812, ...,  0.480469,  0.462891,...
+
+paged_attention_test.py:85: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  absl:op.py:604 Autotuning cache miss for PallasTpuBatchedRpa(config=None, bypass_device_check=False, vjp=None) on TPU v5 lite with key {"queries":"bf16[40,8,128]","keys":"bf16[40,4,128]","values":"bf16[40,4,128]","kv_cache":"bf16[35,16,4,2,128]","kv_lens":"i32[4]","page_indices":"i32[32]","cu_q_lens":"i32[5]","distribution":"i32[3]","attention_scope":"FULL","chunk_prefill_size":null,"cp_group_size":null,"cp_rank":null,"debug_mode":false,"decode_block_sizes":null,"decode_query_size":1,"k_scale":null,"kv_layout":"HEAD_ALONG_SUBLANE","mask_value":null,"out_dtype":null,"prefill_block_sizes":null,"q_scale":null,"return_lse":false,"return_residuals":false,"skip_kv_update":true,"sliding_window":null,"sm_scale":1.0,"soft_cap":null,"use_causal_mask":true,"v_scale":null,"vmem_limit_bytes":null}
+__________________ PagedAttentionTpuTest.test_sliding_window1 __________________
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_sliding_window1>
+window = 7
+
+    @parameterized.parameters(1, 7, 64)
+    def test_sliding_window(self, window):
+>     self._check(_inputs([5, 23, 1, 11], [40, 33, 8, 17]),
+                  sliding_window=window)
+
+paged_attention_test.py:107: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_sliding_window1>
+inputs = {'queries': Array([[[0.0942383, -0.742188, -0.921875, ..., -0.289062, 0.0834961,
+         -0.847656],
+        [-0.5117...25, -0.065918,
+         1.67188]]], dtype=bfloat16), 'kv_cache': Array(shape=(35, 16, 4, 2, 128), dtype=bfloat16), ...}
+kwargs = {'sliding_window': 7}
+
+    def _check(self, inputs, **kwargs):
+      mesh = _one_device_mesh(self._BACKEND)
+      run = lambda backend: jax.jit(
+          lambda x: paged_attention.paged_attention(
+              **x, cache_name=_CACHE, mesh=mesh, backend=backend, **kwargs))(
+                  inputs)
+      gpu_out, gpu_cache = run(self._BACKEND)
+      ref_out, ref_cache = run("cpu")  # Pure-JAX path, on the same device.
+      np.testing.assert_array_equal(np.asarray(gpu_cache), np.asarray(ref_cache))
+>     np.testing.assert_allclose(np.asarray(gpu_out, np.float32),
+                                 np.asarray(ref_out, np.float32),
+                                 rtol=2e-2, atol=2e-2)
+E     AssertionError: 
+E     Not equal to tolerance rtol=0.02, atol=0.02
+E     
+E     Mismatched elements: 97 / 40960 (0.237%)
+E     Max absolute difference among violations: 0.07421875
+E     Max relative difference among violations: 4.3333335
+E      ACTUAL: array([[[ 0.058594, -1.117188,  0.251953, ..., -0.921875,  1.078125,
+E              -0.419922],
+E             [-0.136719,  0.734375, -0.699219, ..., -0.507812,  0.652344,...
+E      DESIRED: array([[[ 0.058594, -1.117188,  0.251953, ..., -0.921875,  1.078125,
+E              -0.419922],
+E             [-0.136719,  0.738281, -0.699219, ..., -0.507812,  0.65625 ,...
+
+paged_attention_test.py:85: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  absl:op.py:604 Autotuning cache miss for PallasTpuBatchedRpa(config=None, bypass_device_check=False, vjp=None) on TPU v5 lite with key {"queries":"bf16[40,8,128]","keys":"bf16[40,4,128]","values":"bf16[40,4,128]","kv_cache":"bf16[35,16,4,2,128]","kv_lens":"i32[4]","page_indices":"i32[32]","cu_q_lens":"i32[5]","distribution":"i32[3]","attention_scope":"FULL","chunk_prefill_size":null,"cp_group_size":null,"cp_rank":null,"debug_mode":false,"decode_block_sizes":null,"decode_query_size":1,"k_scale":null,"kv_layout":"HEAD_ALONG_SUBLANE","mask_value":null,"out_dtype":null,"prefill_block_sizes":null,"q_scale":null,"return_lse":false,"return_residuals":false,"skip_kv_update":false,"sliding_window":7,"sm_scale":1.0,"soft_cap":null,"use_causal_mask":true,"v_scale":null,"vmem_limit_bytes":null}
+__________________ PagedAttentionTpuTest.test_sliding_window2 __________________
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_sliding_window2>
+window = 64
+
+    @parameterized.parameters(1, 7, 64)
+    def test_sliding_window(self, window):
+>     self._check(_inputs([5, 23, 1, 11], [40, 33, 8, 17]),
+                  sliding_window=window)
+
+paged_attention_test.py:107: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <paged_attention_test.PagedAttentionTpuTest testMethod=test_sliding_window2>
+inputs = {'queries': Array([[[0.0942383, -0.742188, -0.921875, ..., -0.289062, 0.0834961,
+         -0.847656],
+        [-0.5117...25, -0.065918,
+         1.67188]]], dtype=bfloat16), 'kv_cache': Array(shape=(35, 16, 4, 2, 128), dtype=bfloat16), ...}
+kwargs = {'sliding_window': 64}
+
+    def _check(self, inputs, **kwargs):
+      mesh = _one_device_mesh(self._BACKEND)
+      run = lambda backend: jax.jit(
+          lambda x: paged_attention.paged_attention(
+              **x, cache_name=_CACHE, mesh=mesh, backend=backend, **kwargs))(
+                  inputs)
+      gpu_out, gpu_cache = run(self._BACKEND)
+      ref_out, ref_cache = run("cpu")  # Pure-JAX path, on the same device.
+      np.testing.assert_array_equal(np.asarray(gpu_cache), np.asarray(ref_cache))
+>     np.testing.assert_allclose(np.asarray(gpu_out, np.float32),
+                                 np.asarray(ref_out, np.float32),
+                                 rtol=2e-2, atol=2e-2)
+E     AssertionError: 
+E     Not equal to tolerance rtol=0.02, atol=0.02
+E     
+E     Mismatched elements: 419 / 40960 (1.02%)
+E     Max absolute difference among violations: 0.08398438
+E     Max relative difference among violations: 13.803149
+E      ACTUAL: array([[[-1.085938, -1.117188, -0.984375, ...,  0.1875  ,  0.339844,
+E               0.285156],
+E             [-0.566406,  1.789062,  1.367188, ...,  0.478516,  0.460938,...
+E      DESIRED: array([[[-1.085938, -1.117188, -0.984375, ...,  0.186523,  0.341797,
+E               0.283203],
+E             [-0.570312,  1.796875,  1.382812, ...,  0.480469,  0.462891,...
+
+paged_attention_test.py:85: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  absl:op.py:604 Autotuning cache miss for PallasTpuBatchedRpa(config=None, bypass_device_check=False, vjp=None) on TPU v5 lite with key {"queries":"bf16[40,8,128]","keys":"bf16[40,4,128]","values":"bf16[40,4,128]","kv_cache":"bf16[35,16,4,2,128]","kv_lens":"i32[4]","page_indices":"i32[32]","cu_q_lens":"i32[5]","distribution":"i32[3]","attention_scope":"FULL","chunk_prefill_size":null,"cp_group_size":null,"cp_rank":null,"debug_mode":false,"decode_block_sizes":null,"decode_query_size":1,"k_scale":null,"kv_layout":"HEAD_ALONG_SUBLANE","mask_value":null,"out_dtype":null,"prefill_block_sizes":null,"q_scale":null,"return_lse":false,"return_residuals":false,"skip_kv_update":false,"sliding_window":64,"sm_scale":1.0,"soft_cap":null,"use_causal_mask":true,"v_scale":null,"vmem_limit_bytes":null}
+=============================== warnings summary ===============================
+../../content/rl/venv_latest/lib/python3.12/site-packages/jax/_src/cloud_tpu_init.py:90
+  /content/rl/venv_latest/lib/python3.12/site-packages/jax/_src/cloud_tpu_init.py:90: UserWarning: Transparent hugepages are not enabled. TPU runtime startup and shutdown time should be significantly improved on TPU v5e and newer. If not already set, you may need to enable transparent hugepages in your VM image (sudo sh -c "echo always > /sys/kernel/mm/transparent_hugepage/enabled")
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+17 failed, 21 passed, 49 deselected, 1 warning in 770.26s (0:12:50)

@@ -292,3 +292,14 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   fails before, passes after. PR ready.
 - rl/train_v5e.py: `--rollout_engine vanilla_v2` with server mode (the agent loop's concurrent
   games share one batch), `--v2_hbm_utilization`, `--v2_max_num_seqs`, `--v2_max_batched_tokens`.
+- TPU kernel test (16:28-16:41, tests/models/paged_attention_test.py `PagedAttentionTpuTest`, the
+  GPU test's cases run against the Tokamax kernel, plus Gemma 4 E2B layer shapes): 21 pass, 17 fail
+  at rtol/atol 0.02. 16 of the 17 differ in 0.2-2.8% of elements by at most 0.06-0.28 on N(0, 1)
+  bf16 inputs: bf16 rounding inside the kernel, not a wrong result (the GPU test's tolerance assumes
+  fp32 accumulation). The 17th, `test_padding_and_inactive`, differs in 49% of elements: the rows
+  of padding tokens and the inactive sequence, whose outputs are unspecified. No kernel bug found.
+- P6e (16:29-16:44): vanilla_v2 is token-exact with the legacy sampler for the long Plane Strike
+  prompt at max length 12,544 with the Tokamax kernel, and `top_k=0`, temperature 0.7 samples a
+  sensible reply. So neither sampling, the prompt nor the 12,544 length breaks it; left: more than
+  one sequence per batch, or P6's engine sizes (64 sequences, 2,048 batched tokens, 512-token
+  prefill chunks, 0.9 HBM). P6f tests those.
