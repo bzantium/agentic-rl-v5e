@@ -1,5 +1,8 @@
 # Upstream bugs and gaps
 
+Gate B priority (user, 2026-12-03): U6 as a PR, U1 as a PR, U3 as an issue then a merge-on-sync
+PR if ours works, U2 as a design issue later, U4 as a vllm-tpu issue. Nothing filed yet.
+
 Found during this run; nothing has been filed. Each entry: project and version, what happens,
 where, the workaround here, whether it still reproduces upstream, and a proposed fix.
 
@@ -65,17 +68,6 @@ where, the workaround here, whether it still reproduces upstream, and a proposed
 - **Latest:** still reproduces: vllm-tpu 0.34.0 (latest, 2026-12) still requires `nixl==0.3.0`, whose wheels are cp39-cp312 only (checked on PyPI; nixl itself is at 1.5.2). Worth an issue: Python 3.13 is the default on Colab TPU runtimes.
 - **Proposed fix:** issue only if it still reproduces on the latest release.
 
-## U5. `kernels` 0.19.1 breaks `import transformers.activations` in transformers 5.12.1
-
-- **Project:** huggingface transformers 5.12.1 with kernels 0.19.1 (pulled into the vllm-tpu
-  0.29.0 venv, required by nothing)
-- **Observed:** importing vLLM fails in transformers/integrations/hub_kernels.py:105
-  (`LayerRepository(...)` without a revision) with "Either a revision or a version must be
-  specified." (results/probe/p3_u0.9_run1_cold_timeout.log history; first P3 attempt).
-- **Workaround here:** `uv pip uninstall kernels`.
-- **Latest:** not hit on the latest stack: the vllm-tpu 0.34.0 install does not pull `kernels` (results/probe/p0_latest_freeze.txt). Drop unless it shows up again.
-- **Proposed fix:** issue only if it reproduces with the latest transformers and kernels.
-
 ## U6. Tunix: the PEFT/RL train step copies the whole frozen base every step (module not donated)
 
 - **Project:** google/tunix @ 144717f and main @ 9fab907, flax 0.12.8 and 0.12.10
@@ -98,19 +90,14 @@ where, the workaround here, whether it still reproduces upstream, and a proposed
   (trainable, frozen) states so frozen leaves are inputs only. Possibly also a flax issue: `nnx.jit`
   could skip outputting variables that the function did not change.
 
-## U7. Tunix: `exact_token_continuity` removed from the configs without a deprecation path
+## Not bugs (kept as notes)
 
-- **Project:** google/tunix, removed in 866ae419 (2026-11-09, "Code update"); present at 144717f
-- **Observed:** `GRPOConfig(..., exact_token_continuity=True)` (as the Plane Strike recipe sets it)
-  raises `TypeError: GRPOConfig.__init__() got an unexpected keyword argument
-  'exact_token_continuity'` on main @ 9fab907. The behavior it enabled is now always on when a
-  tokenizer and chat parser are given, so old configs that set it to `True` mean the same thing.
-- **Expected:** accept the key for a release with a deprecation warning (ignore `True`, raise on
-  `False` since that path is gone).
-- **Workaround here:** the trainer drops config keys the installed class lacks and logs them
-  (`config_options_dropped`); checked by hand that main's behavior equals `True` (journal, round 3).
-- **Latest:** reproduces on main @ 9fab907.
-- **Proposed fix:** small PR (accept and warn) or an issue; low priority.
+- **Tunix removed `exact_token_continuity`** (866ae419, 2026-11-09): intentional. Tunix PR #3254
+  removed the legacy re-tokenize path and kept only token-in-token-out, which is what `True`
+  selected; old configs that pass the key get a `TypeError`. Handled by dropping the key (journal,
+  round 3).
+- **`kernels` 0.19.1 vs transformers 5.12.1 import error** (pinned stack only): not pulled in by
+  the vllm-tpu 0.34.0 install; dropped.
 
 ## Candidates (not confirmed as upstream bugs yet)
 
