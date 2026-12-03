@@ -18,7 +18,7 @@ Nothing pushed or filed.
 |---|---|---|---|
 | 0001 paged_attention: leave out_dtype to Tokamax when it is the query dtype | 854211ad | U8 | PR ready |
 | 0002 peft_trainer: jit LoRA steps with the frozen base as input only | fcafb7aa | U6 | PR ready |
-| 0003 rl_cluster: share a LoRA actor's weights with a colocated vanilla_v2 rollout | 9e3f7ccd | U10 | unit test passes; chip check pending |
+| 0003 rl_cluster: share a LoRA actor's weights with a colocated vanilla_v2 rollout | 9e3f7ccd | U10 | PR ready |
 | 0004 gemma4 vLLM mapping: match whole path elements, not substrings | e2fe6f11 | U1 | PR ready |
 | 0005 vanilla_v2: optional fixed KV cache size per device | 3ab5fd3d | U11 | unit test passes; chip check pending |
 
@@ -179,7 +179,9 @@ Nothing pushed or filed.
   test_colocated_vanilla_v2_lora_on_one_device_shares_weights` (placement SHARED, rollout leaves are
   the actor's arrays, release frees no weights, reference intact); the rest of the file still
   passes on CPU (2 failures there are absl flag parsing under pytest, unrelated).
-- **Status:** unit test passes; PR ready once a full training step runs on the chip with it.
+- **Status:** PR ready. Verified on the chip (run `e1a_v2_small_b`, 18:15-18:47 UTC): a full GRPO
+  step with LoRA and vanilla_v2 on one v5e-1, one model copy (HBM 8.71 GiB before the engine, 13.80
+  after it with a 5 GiB KV pool, peak 14.08 GiB through `update_actor`), exit 0.
 
 ## U11. Tunix: vanilla_v2 recompiles every step shape in every run (KV page count varies)
 
