@@ -1,0 +1,184 @@
+"""Trainer and vLLM take turns on one TPU chip.
+
+The agentic learner overlaps rollout and training inside a step and keeps both models resident:
+the trainer's actor (frozen bf16 base + LoRA, 8.7 GiB) and vLLM's weights (8.66 GiB) plus its KV
+pool. On a 15.75 GiB chip they don't fit together (E1 rungs b, c0). Here the chip is handed back
+and forth once per step:
+
+  rollout phase: vLLM weights + KV pool on the chip; the actor's frozen base in pinned host RAM
+                 (its LoRA parameters and optimizer state stay on the chip, 0.3 GiB).
+  train phase:   vLLM's KV pool freed and its weights moved to host; the actor's base on the chip.
+
+Switches:
+  to_train   (first update_actor of a step, after every game of the step has finished)
+  to_rollout (replaces RLCluster.sync_weights: merge LoRA into the base, write vLLM's weights,
+              rebuild the KV pool)
+
+Gemma 4 has no LoRA mapping into vLLM in Tunix (LORA_TO_HF_MAPPINGS = {}), so the LoRA delta is
+merged into a full set of bf16 weights from the frozen base on every sync, never cumulatively.
+
+Every component of a switch is timed and logged to events.jsonl (`switch` events), with HBM.
+"""
+import threading
+import time
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+from flax import nnx
+
+# The frozen base: every Param that is not a LoRA parameter (LoRAParam subclasses Param).
+FROZEN = nnx.All(nnx.Param, nnx.Not(nnx.LoRAParam))
+
+
+def _move(tree, kind):
+  """Moves every array leaf to `kind` memory one leaf at a time (peak: one extra leaf)."""
+  def mv(x):
+    if not isinstance(x, jax.Array) or x.sharding.memory_kind == kind:
+      return x
+    y = jax.device_put(x, x.sharding.with_memory_kind(kind))
+    y.block_until_ready()
+    x.delete()
+    return y
+  return jax.tree.map(mv, tree)
+
+
+def _nbytes(tree):
+  return sum(x.size * x.dtype.itemsize for x in jax.tree.leaves(tree) if isinstance(x, jax.Array))
+
+
+def _perm_to(src_shape, dst_shape):
+  """Axis permutation taking an array of src_shape to dst_shape (sizes must identify axes)."""
+  perm, used = [], set()
+  for d in dst_shape:
+    cands = [i for i, s in enumerate(src_shape) if s == d and i not in used]
+    if len(cands) != 1 and not (cands and all(src_shape[c] == d for c in cands)):
+      raise ValueError(f"ambiguous permutation {src_shape} -> {dst_shape}")
+    perm.append(cands[0]); used.add(cands[0])
+  return perm
+
+
+class TimeShare:
+  def __init__(self, rl_engine, learner, mode, events, games_per_step, mesh):
+    self.eng, self.learner, self.mode, self.ev = rl_engine, learner, mode, events
+    self.games_per_step, self.mesh = games_per_step, mesh
+    self.sampler = rl_engine.rollout._sampler
+    self.actor = rl_engine.actor_trainer.model
+    self.phase = "rollout"
+    self.games_done = 0
+    self.cv = threading.Condition()
+    self._orig_sync = rl_engine.sync_weights
+    self._orig_update = rl_engine.update_actor
+    self.has_lora = len(jax.tree.leaves(nnx.state(self.actor, nnx.LoRAParam))) > 0
+
+  # ---- game counting (the env logs every finished game) ----
+  def on_game(self, record):
+    if record.get("split") != "train":
+      return
+    with self.cv:
+      self.games_done += 1
+      self.cv.notify_all()
+
+  def _wait_for_rollout(self):
+    t = time.time()
+    with self.cv:
+      while self.games_done < self.games_per_step:
+        self.cv.wait(timeout=5)
+      self.games_done -= self.games_per_step
+    return time.time() - t
+
+  # ---- frozen base of the actor ----
+  def _frozen_state(self):
+    return nnx.state(self.actor, FROZEN)
+
+  def _put_frozen(self, kind):
+    st = self._frozen_state()
+    nnx.update(self.actor, _move(st, kind))
+
+  # ---- merged weights for vLLM ----
+  def _merge_to_host(self):
+    """Moves the actor's frozen base to pinned host and returns, also on host, an nnx.State of
+    nnx.Param where each LoRA'd weight is W + (alpha/r) * A @ B (merged from the frozen base every
+    time, never cumulatively). Leaf by leaf, so the chip holds one extra weight at most."""
+    lora = dict(nnx.to_flat_state(nnx.state(self.actor, nnx.LoRAParam))) if self.has_lora else {}
+    params = self._frozen_state()
+    base_out, merged_out = [], []
+    for path, var in nnx.to_flat_state(params):
+      w = var.value
+      a = lora.get(path[:-1] + (path[-1] + "_lora_a",))
+      if a is not None:
+        b = lora[path[:-1] + (path[-1] + "_lora_b",)]
+        scale = self.lora_alpha / a.value.shape[-1]
+        delta = jnp.tensordot(a.value.astype(jnp.float32), b.value.astype(jnp.float32), axes=1)
+        delta = jnp.transpose(delta, _perm_to(delta.shape, w.shape))
+        m = (w.astype(jnp.float32) + scale * delta).astype(w.dtype)
+        host = w.sharding.with_memory_kind("pinned_host")
+        m_host = jax.device_put(m, host); m.delete()
+        w_host = jax.device_put(w, host)
+      else:
+        w_host = jax.device_put(w, w.sharding.with_memory_kind("pinned_host"))
+        m_host = w_host  # unchanged weights: the same host buffer serves both
+      w_host.block_until_ready(); m_host.block_until_ready()
+      w.delete()
+      base_out.append((path, var.replace(w_host)))
+      merged_out.append((path, var.replace(m_host)))
+    nnx.update(self.actor, nnx.from_flat_state(base_out))
+    return nnx.from_flat_state(merged_out)
+
+  # ---- vLLM's weights ----
+  def _vllm_state(self):
+    return self.sampler._model_runner.state
+
+  def _set_vllm_state(self, st):
+    self.sampler._model_runner.state = st
+    self.sampler.refresh_state_leaves()
+
+  # ---- switches ----
+  def to_train(self):
+    ev, t0, rec = self.ev, time.time(), {}
+    t = time.time(); self.sampler.delete_cache(); jax.effects_barrier(); rec["kv_free_s"] = time.time() - t
+    t = time.time(); self._set_vllm_state(_move(self._vllm_state(), "pinned_host")); rec["vllm_weights_d2h_s"] = time.time() - t
+    t = time.time(); self._put_frozen("device"); rec["actor_base_h2d_s"] = time.time() - t
+    rec["total_s"] = time.time() - t0
+    ev.log("switch:to_train", **{k: round(v, 3) for k, v in rec.items()})
+    self.phase = "train"
+
+  def to_rollout(self):
+    ev, t0, rec = self.ev, time.time(), {}
+    t = time.time(); merged = self._merge_to_host(); rec["merge_and_base_d2h_s"] = time.time() - t
+    t = time.time(); self._set_vllm_state(_move(self._vllm_state(), "device")); rec["vllm_weights_h2d_s"] = time.time() - t
+    t = time.time()
+    self.sampler.config.free_kv_cache_during_weight_sync = False  # the pool is already freed
+    self.sampler.update_params(merged, None)
+    jax.effects_barrier()
+    del merged
+    rec["vllm_weight_write_s"] = time.time() - t
+    # The anchor (old-policy) state Tunix snapshots at every sync; its base is already on host.
+    t = time.time(); self.eng._anchor_policy_state = nnx.state(self.actor); rec["anchor_s"] = time.time() - t
+    t = time.time(); self.sampler.reinitialize_cache(); jax.effects_barrier(); rec["kv_alloc_s"] = time.time() - t
+    rec["total_s"] = time.time() - t0
+    self.eng.global_steps += 1
+    ev.log("switch:to_rollout", **{k: round(v, 3) for k, v in rec.items()})
+    self.phase = "rollout"
+
+  # ---- hooks ----
+  def update_actor(self, *a, **k):
+    if self.phase == "rollout":
+      waited = self._wait_for_rollout()
+      self.ev.log("rollout_done", wait_s=round(waited, 3))
+      self.to_train()
+    return self._orig_update(*a, **k)
+
+  def sync_weights(self):
+    self.to_rollout()
+
+
+def install(rl_engine, learner, mode, events, games_per_step, mesh, lora_alpha=32.0):
+  import env as env_lib
+  ts = TimeShare(rl_engine, learner, mode, events, games_per_step, mesh)
+  ts.lora_alpha = lora_alpha
+  env_lib.GameLogger.listeners.append(ts.on_game)
+  rl_engine.update_actor = ts.update_actor
+  rl_engine.sync_weights = ts.sync_weights
+  events.log("timeshare_installed", vllm_weights_GiB=round(_nbytes(ts._vllm_state()) / 2**30, 2))
+  return ts

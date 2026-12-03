@@ -31,3 +31,20 @@
 - **Compute so far:** runtime up since about 08:45 UTC (user allocation); my probes 09:37-10:50
   UTC, about 1.2 h, at most about 6 units at the assumed rate (about 10.5 units since allocation).
 - **Next:** Gate A.
+
+## Round 2: experiments (E1 ladder), 2026-12-03
+
+- **Gate A** recorded in brief.md (no unit cap, all bf16, switch-time focus, title, voice "I",
+  repo private on GitHub).
+- **E1 so far** (runs under /content/rl/runs on the runtime; pulled into results/raw at round end):
+  - (b) LoRA r16 bf16 actor + vLLM, recipe settings at mesh (1,1): first try with the recipe's
+    dummy-weight vLLM init was killed by the host OOM killer (exit 137; 47 GB RAM, 9.6 GB of it
+    the /dev/shm model copy). With real-weight init: vLLM's weight load fails at
+    `language_model.layers.26.mlp.down_proj.weight` (RESOURCE_EXHAUSTED, 22 MB free) with the actor
+    holding 8.71 GiB.
+  - (c0) + `offload_to_cpu=True`: the same failure at the same tensor; Tunix's flag does not cover
+    vLLM (rl_cluster.py "TODO(linchai): maybe support offloading for vllm rollout").
+  - (e) naive time-sharing (rl/timeshare.py): actor base to pinned host in 5.8 s (8.66 GiB),
+    vLLM loads beside the LoRA params with a 272,880-token KV pool at util 0.85. Running.
+- **Housekeeping:** an orphaned vLLM EngineCore from P3 held the TPU for 32 min (P3 exits with
+  os._exit); killed. Probe and run scripts must kill engine children.
