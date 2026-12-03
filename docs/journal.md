@@ -413,3 +413,15 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   code, pass on the new; the GRPO learner file 46 passed). Killed the run (exit 143) and queue
   r3m; queue r3n reruns the 8x8 step on vanilla_v2 (`e1a_v2_8x8_e`) then vLLM (e2)
   (`e1e2_d2d_8x8`), started 20:31.
+- `e1a_v2_8x8_e` (vanilla_v2, the recipe's 8x8, 8 one-game micro-steps, concurrency 24): first
+  full steps on one v5e-1. exit 0 after 3 steps. Global step 0: 1316 s (rollout includes the
+  engine's warm-up compiles; the first generate call took 362 s), step 1: 459 s, step 2: 416 s.
+  Step 1 breakdown: rollout 327 s (all 64 games, last group done 20:58:52), then the 8 update_actor
+  calls back to back, 133 s (16 s each, one 21 s). Training only starts once the last group is in.
+  HBM peak 14.17 GiB, host RSS 23.8 GiB. Rollout rate while games run ~1,200 tok/s at 24 in flight
+  (P6 isolated: 2,006 tok/s at 24); about 890 tok/s over the whole rollout of step 1.
+  vanilla_v2 shares the actor's weights, so Tunix never calls sync_weights and `--stop_after_steps`
+  (which hooks it) never fires; the run ends at num_steps.
+- Coordinator (21:00): make the step faster; find where the rollout gap goes. Added a per-call
+  generate log (`gen_calls.jsonl`: start, end, calls in flight, tokens). Queue r3o after r3n:
+  `spd_v2_c64` (64 games in flight, same KV), then `spd_v2_c64_s4` (plus 2 games per micro-step).

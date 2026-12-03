@@ -93,11 +93,15 @@ class Events:
           "busy_since": None, "last_log": time.time()}
     lock = threading.Lock()
 
+    calls_path = os.path.join(os.path.dirname(ev.path), "gen_calls.jsonl")
+
     def wrapped(*a, **k):
+      t_start = time.time()
       with lock:
         if st["inflight"] == 0:
           st["busy_since"] = time.time()
         st["inflight"] += 1; st["max_inflight"] = max(st["max_inflight"], st["inflight"])
+        inflight_at_start = st["inflight"]
       out = None
       try:
         out = fn(*a, **k)
@@ -109,9 +113,22 @@ class Events:
             n += len(t); m += 1
         except Exception:  # pylint: disable=broad-except
           pass
+        prompt_chars = None
+        try:
+          prompts = a[0] if a else k.get("prompts")
+          prompt_chars = sum(len(p) for p in prompts) if isinstance(prompts, (list, tuple)) else None
+        except Exception:  # pylint: disable=broad-except
+          pass
         with lock:
           st["inflight"] -= 1; st["calls"] += 1; st["tokens"] += n; st["prompts"] += m
           now = time.time()
+          try:  # one record per call: when it ran, how many were in flight, how much it made
+            with open(calls_path, "a") as f:
+              f.write(json.dumps({"t0": round(t_start - ev.t0, 3), "t1": round(now - ev.t0, 3),
+                                  "inflight0": inflight_at_start, "inflight1": st["inflight"] + 1,
+                                  "gen_tokens": n, "prompt_chars": prompt_chars, "step": ev.step}) + "\n")
+          except Exception:  # pylint: disable=broad-except
+            pass
           if st["inflight"] == 0 and st["busy_since"] is not None:
             st["busy_s"] += now - st["busy_since"]; st["busy_since"] = None
           if now - st["last_log"] >= 60:
