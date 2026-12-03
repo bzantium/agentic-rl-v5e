@@ -497,3 +497,9 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   = rollout 277 s + training 133 s (8 groups x 16.7 s) against splits 8's 278 + 128 (8 x 16.0 s).
   Fits (HBM peak 14.20 GiB) but gains nothing: the tokens per group are the same, and the
   per-micro-step overhead is not where training time goes. Splits 8 stays.
+- `spd_v2_c64_b2048` step 0: kv_stats shows device "used" at 100 % by t=572 s with zero
+  preemptions. "Used" counts pages the prefix cache keeps after their request let go (freed
+  lazily, LRU, when space is needed), so it saturates without any pressure. engine_stats now also
+  logs `device_pages_live` (pages referenced by a running request, per cache manager), checked on
+  the runtime with a CPU toy manager (6 taken, 4 cached-unreferenced: used 0.6, live 0.2). From
+  `spd_v2_c64_b4096` on. For b2048 (and c32_nopfx) the evidence is preemptions = 0.
