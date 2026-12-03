@@ -81,6 +81,11 @@
     at 45, read from sample_train_curves.png). (false if more than 0.10 below)
   - H4c: On 128 held-out games (32 boards x 4, the recipe's eval seeds), the final LoRA beats the
     base model on the same boards, with non-overlapping 95% intervals.
+  - H5: The trainer <-> vLLM switch is the largest overhead the one-chip setup adds, and most of it
+    can be removed: a naive switch (offload or re-init, full weight reload, KV re-allocation,
+    recompilation) costs minutes per step; keeping compiled graphs and the frozen base resident and
+    moving only merged deltas brings it to seconds. (false if the naive switch is already under
+    10% of a step, or the changes cut it by less than half)
 - **Structure:**
 
   | part | section | job | words |
@@ -89,13 +94,13 @@
   | baseline | The recipe asks for 52 GiB | budget table of the published run against 15.75 GiB (P1, P2) | 300 |
   | wall 1 | A full fine-tune becomes LoRA | fp32 actor + Adam -> frozen bf16 base + LoRA; the learning-rate question in one paragraph | 400 |
   | wall 2 | The frozen base was copied every step | the 17.5 GB of temporaries and the split-state fix (P4b), if Tunix's path has it too | 450 |
-  | wall 3 (core) | Trainer and vLLM take turns on one chip | the two resident sets can't coexist; what moves to host and when; LoRA merged into vLLM's weights at sync; running HBM chart | 800 |
+  | wall 3 (core) | Trainer and vLLM take turns on one chip | the two resident sets can't coexist; what moves where and when; the switch time per step, broken down and cut change by change (headline number); running HBM chart | 1,000 |
   | wall 4 | Minutes per step | where a step's time goes; concurrency against the KV pool (one sentence on start-up and resume, details in the repo) | 450 |
   | payoff | Does it still learn | training curve against the published one up to step k; held-out base vs final, 128 games | 450 |
   | ending | lessons, what's left, try it yourself / code link | 2-3 bold lessons | 300 |
 
 - **One post or a series:** one post.
-- **Title candidates:**
+- **Title candidates:** (Gate A: 1 chosen; voice "I")
   1. "Agentic RL on One 16 GB TPU Chip" (subtitle: Shrinking Google's Tunix + Gemma 4 Plane Strike
      recipe from a v6e-8 to a v5e-1) (recommended)
   2. "The Same Weights, Twice: Fitting Agentic RL on One TPU v5e"
@@ -109,10 +114,27 @@
   and rejected; at most one line says why); full fine-tuning on v5e (doesn't fit; no host-offload Adam); other games or
   models; turn-level credit assignment; Gemma 4 E4B; comparing against GPUs; tuning the recipe's
   reward or prompts; vLLM-TorchTPU.
-- **Companion repo:** working name `agentic-rl-v5e` (local only until Gate A approves the name).
+- **Companion repo:** `agentic-rl-v5e` (approved at Gate A; private on GitHub as bzantium/agentic-rl-v5e).
 - **Published:** not yet; **Announced:** not yet
 
 ## Gate A
 
-- **Approved:** pending
-- **Compute cap:** pending
+- **Approved:** 2026-12-03, by the user via the coordinator:
+  1. No unit cap: keep using `vr-dff3` as long as Colab allows; journal units at the assumed rate
+     (at most 5/h); LoRA/optimizer checkpoints copied off the chip every 5 steps; if the runtime is
+     lost, re-request a v5e-1 every 2 min and resume. Never stop or delete the runtime. E3 aims
+     for the full 100 steps.
+  2. Everything in bf16, no fp32 master copies anywhere; LoRA on a bf16 base is the accepted
+     premise. E1 gets one more rung: a full-parameter bf16 update of the decoder layers with
+     PLE and token embeddings frozen and a memory-light optimizer (Adafactor or bf16/8-bit Adam
+     states), HBM breakdown either way. If it fits and learns comparably in a few steps, ask the
+     user before switching the main run; otherwise one paragraph on why LoRA.
+  3. New body focus: the trainer <-> vLLM switching time per step, broken down (sleep/wake or
+     re-init, KV allocation, weight transfer and LoRA merge, recompilation, host<->HBM copies),
+     and cut step by step (sleep mode levels if supported on TPU, warm compiled graphs and the
+     persistent compile cache, in-place weight update, keeping the frozen base resident and
+     swapping only merged deltas, pinned host memory, overlapping transfers). Switch time per step
+     before and after each change; likely the core of section 5 and a headline number.
+  4. Title "Agentic RL on One 16 GB TPU Chip"; body voice "I".
+  5. Repo name `agentic-rl-v5e` approved; private GitHub repo.
+- **Compute cap:** Colab TPU v5e-1 only, no unit cap (as long as Colab allows); units journaled.
