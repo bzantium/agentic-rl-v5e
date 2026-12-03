@@ -147,3 +147,17 @@ Units so far: at most 3.8 + 0.5 + running h, so at most about 22 units by 13:13 
   the latest stack.
 - Stopped re-requesting (third loss within an hour); reported for a user decision.
 - Units: at most about 3.8 + 0.6 + 0.6 = 5 h, at most about 25 units at 5 units/h.
+
+### Fourth request round (from 13:52 UTC)
+
+User decision: keep Colab alive rather than give up. Colab FAQ: on Pro, idle timeouts apply even
+while code runs (continuous background execution is Pro+), and "idle" means no client activity;
+the API docs ask clients to refresh the token with GetRuntime before it expires. Plan for the next
+runtime: get_runtime every 5 min, a small execute_code every 10 min, scripts/hostmon.sh logging
+host memory each minute (to test the host-OOM explanation), the 90 s mirror, and the queue
+(e) -> E1v -> P3 on 0.34 at max_model_len 12,544 (scripts/queue_r3.sh).
+
+Requests: 13:52 to 14:09 UTC, eight `create_runtime` calls for v5e-1: seven "operation timed
+out" with nothing created (`list_runtimes` empty), then "Precondition check failed"
+(FAILED_PRECONDITION: no capacity, quota, or too many runtimes), while `list_runtime_specs` still
+lists v5e-1 as eligible. Retrying every 2 min.
