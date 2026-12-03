@@ -20,7 +20,7 @@ where, the workaround here, whether it still reproduces upstream, and a proposed
 - **Workaround here:** the initial `load_checkpoint` is skipped (vLLM already loaded the same
   checkpoint and LoRA B starts at zero); later syncs pass a merged, LoRA-free state
   (rl/timeshare.py).
-- **Latest:** unchecked.
+- **Latest:** by code reading, still present on Tunix main @ 9fab907 (2026-12-02): same substring tests at mapping_vllm_jax.py:173 and :181, `load_checkpoint(state)` with the full state now at vllm_rollout.py:101. Runtime confirmation on the latest stack pending.
 - **Proposed fix:** PR: compare the final path elements (`keys[-2:] == ('kv_einsum', 'w')`,
   `keys[-2:] == ('gate_proj', 'kernel')`) instead of substrings, and filter LoRA leaves in
   `VllmRollout.__init__` when the mapping has no LoRA entries.
@@ -37,7 +37,7 @@ where, the workaround here, whether it still reproduces upstream, and a proposed
 - **Expected:** with `offload_to_cpu`, the actor is on host while vLLM is built and rolls out,
   and vLLM's weights and KV pool leave the chip while the actor trains.
 - **Workaround here:** rl/timeshare.py (per-phase moves of both sides).
-- **Latest:** unchecked.
+- **Latest:** by code reading, still present on Tunix main @ 9fab907: the TODO is now at rl_cluster.py:695. Main added `WeightPlacement` (rl_cluster.py:85), which shares or swaps one copy for the `vanilla`/`vanilla_v2` engines only; vLLM is always `SEPARATE` (rl_cluster.py:323-327).
 - **Proposed fix:** issue first (design: where the phase boundaries are in the agentic learner,
   which overlaps rollout and training inside a step), then a PR built on `delete_kv_cache` /
   `reinitialize_kv_cache` plus moving the runner state between memory kinds.
@@ -52,7 +52,7 @@ where, the workaround here, whether it still reproduces upstream, and a proposed
 - **Expected:** a LoRA actor's update reaches the rollout engine, as adapters or merged.
 - **Workaround here:** merge W + (alpha/r) A B from the frozen base on every sync and send a full
   LoRA-free state (rl/timeshare.py).
-- **Latest:** unchecked.
+- **Latest:** by code reading, still present on Tunix main @ 9fab907 (`LORA_TO_HF_MAPPINGS = {}` at mapping_vllm_jax.py:143).
 - **Proposed fix:** PR: a merge-on-sync path in `sync_weights` for models without LoRA mappings
   (merge from the frozen base, never cumulatively in bf16).
 
@@ -62,8 +62,7 @@ where, the workaround here, whether it still reproduces upstream, and a proposed
 - **Observed:** `uv pip install vllm-tpu==0.29.0` on Colab's Python 3.13: "nixl==0.3.0 has no
   wheels with a matching Python ABI tag (cp313)" (results/probe/install_system_env_accident.log).
 - **Workaround here:** Python 3.12 venv.
-- **Latest:** unchecked (newer vllm-tpu releases exist, 0.30.0 to 0.34.0); may be fixed already,
-  then not worth filing.
+- **Latest:** still reproduces: vllm-tpu 0.34.0 (latest, 2026-12) still requires `nixl==0.3.0`, whose wheels are cp39-cp312 only (checked on PyPI; nixl itself is at 1.5.2). Worth an issue: Python 3.13 is the default on Colab TPU runtimes.
 - **Proposed fix:** issue only if it still reproduces on the latest release.
 
 ## U5. `kernels` 0.19.1 breaks `import transformers.activations` in transformers 5.12.1
@@ -74,7 +73,7 @@ where, the workaround here, whether it still reproduces upstream, and a proposed
   (`LayerRepository(...)` without a revision) with "Either a revision or a version must be
   specified." (results/probe/p3_u0.9_run1_cold_timeout.log history; first P3 attempt).
 - **Workaround here:** `uv pip uninstall kernels`.
-- **Latest:** unchecked; likely a version-skew already fixed in newer transformers.
+- **Latest:** not hit on the latest stack: the vllm-tpu 0.34.0 install does not pull `kernels` (results/probe/p0_latest_freeze.txt). Drop unless it shows up again.
 - **Proposed fix:** issue only if it reproduces with the latest transformers and kernels.
 
 ## Candidates (not confirmed as upstream bugs yet)

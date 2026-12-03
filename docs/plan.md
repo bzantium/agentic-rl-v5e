@@ -1,7 +1,9 @@
 # Experiment plan
 
-Recipe fixed at windmaple/planestrike-gemma4-rl@5d03937 with its pinned versions; every change from
-it is a flag or a patch in this repo, named in `_run`. Hardware: one Colab TPU v5e-1, nothing else.
+Recipe fixed at windmaple/planestrike-gemma4-rl@5d03937; every change from it is a flag or a patch
+in this repo, named in `_run`. Stack: the latest releases (user decision, round 3): vllm-tpu and
+tpu-inference 0.34.0, jax 0.11.2, Tunix main at a fixed commit (PyPI google-tunix 0.1.8 requires
+jax<0.11.1 and can't install beside them); runs on the recipe's pinned stack are kept as records. Hardware: one Colab TPU v5e-1, nothing else.
 Unit rate assumption: at most 5 Colab units per hour of runtime (the tool doesn't expose it).
 Revised after plan review P1 (docs/reviews/P1, ledger P1-1..11).
 
@@ -11,6 +13,7 @@ Revised after plan review P1 (docs/reviews/P1, ledger P1-1..11).
 | E1sh | (f) one copy of the frozen base: trainer and vLLM (same process) share the bf16 base jax.Arrays; LoRA reaches rollout as merged deltas written into the shared buffers for rollout and reverted, or as an adapter, whichever the code allows | core of "Trainer and vLLM take turns" if it fits | body | T1 | after (e); map each actor base leaf to its vLLM state leaf (tunix/models/gemma4/mapping_vllm_jax.py) and check shape, dtype, layout, sharding; share where identical, record file/line where vLLM re-lays out | HBM by component (base 8.66 + LoRA/opt + train temps + KV), switch time, logp agreement | 1 | 1.5 | open |
 | E1g | (g) PLE on host for both trainer and vLLM: lookup on host, ship gathered rows | fallback in the same section | body | T1 | only if (f) leaves the chip short; per-token lookup cost measured | HBM per copy (about 4.3 GiB), lookup s per step | 1 | 1.5 | open |
 | E1h | fallback only if (f) and (g) fail: INT8 rollout copy (off-policy bias noted) | one paragraph | body | T1 | tpu-inference int8 weights | HBM, IS ratio | 1 | 1 | open |
+| E1v | (v) one copy, slower engine: Tunix's own `vanilla` rollout with `WeightPlacement.SHARED` (Tunix main, rl_cluster.py:85; actor and rollout hold the same arrays, LoRA included, so sync is a no-op) | the post's choice in "Trainer and vLLM take turns": share weights with a slower engine, or keep vLLM and pay for two copies or switching | body | T1, T4 | latest stack, `rollout_engine="vanilla"`, same mesh and dtype as the actor, `kv_cache_size` = 512 + 11,776 + 256 as the recipe sets it; 1 board x 2 games to the first optimizer step, then the E2 setting (8x8 games) at `max_concurrency` 24 and at the largest that fits | HBM by component (shared base 8.66, LoRA+opt, sampler KV cache at 12,544 tokens per sequence, train temps); rollout tok/s at 24 and at the best fitting concurrency; switch seconds per step (expected near 0); end-to-end step time; recorded in one table with (e), (f), (g) | 2 steps per setting | 2 | open |
 | E1f | full-parameter bf16 update of the decoder layers (PLE and token embeddings frozen) with Adafactor or bf16 Adam states: does it fit | one paragraph in "A full fine-tune becomes LoRA" (or a user decision if it fits and learns) | body | T1 | trainer only first (P4b-style step at 12.3k tokens), then with the time-sharing scheme; if it fits, 3 steps of learning signal against LoRA | HBM by component (weights, grads, optimizer states, temporaries) | 1 | 1 | open |
 | E6 | H5: trainer <-> vLLM switching time per step, and what each change cuts | core of "Trainer and vLLM take turns", headline number | body | T4 | the fitted config; switch broken into sleep/offload, wake/re-init, KV allocation, weight transfer and LoRA merge, recompilation, host<->HBM copies; changes one at a time: vLLM sleep levels if supported on TPU, warm compiled graphs and persistent compile cache, in-place weight update instead of reload, frozen base resident with only merged deltas swapped, pinned host memory, overlapped transfers | seconds per switch component per step, before and after each change | 3 steps per config | 3 | open |
 | E2 | H3: where a step's time goes; concurrency against the KV pool | "Minutes per step" | body | T2 | fitted config, the recipe's 8 boards x 8 games, 2 steps at the recipe's `max_concurrency` 24 and 2 at the largest that fits the KV pool (P3: 64 is fastest); a 20/28-request decode check for the padding dip (P1-8) | seconds per step split into rollout, log-probs, train, host moves, weight sync; generated tok/s | 2 steps per setting | 1 | open |
@@ -31,13 +34,15 @@ start (vLLM warm-up) costs 6.5-10 min.
 | item | h |
 |---|---:|
 | E1 | 2 |
+| E1v | 2 |
+| latest-stack port and probe reruns | 2 |
 | E2 | 1 |
 | E4 | 1 |
 | E3 (about 45 steps) | 7 |
 | E5 | 1 |
-| subtotal | 12 |
-| follow-ups and restarts (about 30%) | 4 |
-| total | 16 h, at most 80 units |
+| subtotal | 16 |
+| follow-ups and restarts (about 30%) | 5 |
+| total | 21 h, at most 105 units (no cap set; user decision) |
 
 Gate A: no unit cap (Colab as long as it allows). E3 aims for the full 100 steps (about 12-16 h);
 E1f and E6 add about 4 h. Units are journaled at the assumed rate.

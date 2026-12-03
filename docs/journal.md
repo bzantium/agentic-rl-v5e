@@ -48,3 +48,21 @@
     vLLM loads beside the LoRA params with a 272,880-token KV pool at util 0.85. Running.
 - **Housekeeping:** an orphaned vLLM EngineCore from P3 held the TPU for 32 min (P3 exits with
   os._exit); killed. Probe and run scripts must kill engine children.
+
+## Round 3: move to the latest releases (2026-12-03, from 11:40 UTC)
+
+User decision: run on the latest releases instead of the recipe's pinned stack, since upstream bugs
+must be checked against latest anyway. Runs on the pinned stack (venv, tunix@144717f, vllm-tpu
+0.29.0) stay as records.
+
+- Latest releases do not all install together. vllm-tpu 0.34.0 pins tpu-inference 0.34.0, which
+  pins jax/jaxlib 0.11.2, libtpu 0.0.48, flax 0.12.10 (and qwix 0.1.2). google-tunix 0.1.8, the
+  latest PyPI release (2026-11-20), requires jax<0.11.1. Tunix main allows jax<0.12, so the second
+  venv (venv_latest) uses Tunix main @ 9fab907 (2026-12-02) with qwix 0.1.10 (Tunix needs >=0.1.6).
+  Install took under 20 s from the uv cache; `kernels` is no longer pulled in.
+  Script: results/probe/p0_install_latest.sh; versions: results/probe/p0_latest_freeze.txt.
+- Upstream list rechecked by code reading on Tunix main (docs/upstream.md): U1, U2, U3 still there;
+  U4 still reproduces (vllm-tpu 0.34.0 still pins nixl 0.3.0, no cp313 wheel); U5 not hit.
+- Tunix main added `WeightPlacement` (rl_cluster.py:85): with `rollout_engine="vanilla"` on the
+  actor's mesh and dtype, actor and rollout hold the same arrays (`SHARED`, sync is a no-op, LoRA
+  allowed). User asked for it as a rung: E1v in plan.md.
