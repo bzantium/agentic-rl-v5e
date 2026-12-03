@@ -471,3 +471,8 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   21:58, 21:59-22:02, ~70-90 s each), including in the tail, where < 8 calls in flight ran at
   12-50 tok/s for 177 s. Compiles depend on (batch bucket, page-count) shapes the 24/64 runs did
   not hit; later steps reuse them in-process.
+- `spd_v2_c32` (32 games in flight, 5 GiB KV, prefix cache on + flushed per optimizer step,
+  splits 8): steps 1370 / 407 / 397 s. Step 1 = rollout 278 s (388k tokens, 1,397 tok/s, 26 in
+  flight on average, tail with < 8 in flight 27 s) + training 128 s; step 2 = 269 + 128 s. Against
+  `e1a_v2_8x8_e` (24 in flight, no flush): 459 / 416 s, rollout ~300 s. About 8 % per warm step,
+  all from the rollout. HBM peak 14.20 GiB. Training (8 x 16 s) is now a third of the step.
