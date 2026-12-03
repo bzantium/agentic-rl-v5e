@@ -65,6 +65,12 @@ arg_parser.add_argument("--mesh", type=int, default=1, help="fsdp size; the reci
 arg_parser.add_argument("--actor_dtype", default="bf16", choices=["bf16", "fp32"])
 arg_parser.add_argument("--lora_rank", type=int, default=16, help="0 = full fine-tune (the recipe).")
 arg_parser.add_argument("--lora_alpha", type=float, default=32.0)
+arg_parser.add_argument("--rollout_engine", default="vllm", choices=["vllm", "vanilla"],
+                        help="vanilla: Tunix's own sampler; on the actor's mesh and dtype Tunix main holds one "
+                             "copy for actor and rollout (WeightPlacement.SHARED).")
+arg_parser.add_argument("--donate_model", type=int, default=0,
+                        help="1: donate the model to Tunix's jitted train step, so the frozen base is "
+                             "aliased instead of copied (P4b: nnx.jit over the module needs ~18 GB).")
 arg_parser.add_argument("--offload_to_cpu", action="store_true", help="Tunix ClusterConfig.offload_to_cpu.")
 arg_parser.add_argument("--timeshare", default="none", choices=["none", "naive", "fast"],
                         help="Trainer and vLLM take turns on the chip (rl/timeshare.py).")
@@ -338,7 +344,7 @@ cluster_config = rl_engine_lib.ClusterConfig(
         rl_engine_lib.Role.REFERENCE: mesh,
         rl_engine_lib.Role.ROLLOUT: mesh,
     },
-    rollout_engine="vllm",
+    rollout_engine=args.rollout_engine,
     offload_to_cpu=args.offload_to_cpu,
     training_config=rl_engine_lib.RLTrainingConfig(
         actor_optimizer=optimizer,
@@ -389,6 +395,20 @@ if args.timeshare != "none":
   from tunix.generate import vllm_sampler as _vs
   _vs.VllmSampler.load_checkpoint = lambda self, w: events.log("vllm_initial_sync_skipped")
   events.log("actor_base_to_host")
+if args.donate_model:
+  # Tunix's PeftTrainer jits its train step with nnx.jit(train_step, donate_argnames=("optimizer",
+  # "grad_accumulator")) (tunix/sft/peft_trainer.py:677 at 9fab907). nnx.jit returns every module
+  # variable, so without donation the whole frozen base is written to fresh buffers each step.
+  from tunix.sft import peft_trainer as _pt
+  class _NnxDonatingModel:
+    def __getattr__(self, name): return getattr(nnx, name)
+    @staticmethod
+    def jit(f, **kw):
+      if kw.get("donate_argnames") == ("optimizer", "grad_accumulator"):
+        kw["donate_argnames"] = ("model", "optimizer", "grad_accumulator")
+      return nnx.jit(f, **kw)
+  _pt.nnx = _NnxDonatingModel()
+  events.log("train_step_donates_model")
 events.log("before_rl_engine")
 rl_engine = rl_engine_lib.RLEngine(
     actor=actor, reference=reference, tokenizer=tokenizer, cluster_config=cluster_config)

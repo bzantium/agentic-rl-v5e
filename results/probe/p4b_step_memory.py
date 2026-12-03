@@ -2,7 +2,8 @@
 sequence under a few variants and prints XLA's memory analysis; with XLA_FLAGS=--xla_dump_to the
 buffer assignment is dumped for the largest temporaries.
 usage: python p4b_step_memory.py <C> <variant> ...
-variants: fwd, grad, grad_noremat (nnx.value_and_grad on the whole module), split (jax.jit over
+variants: fwd, grad, grad_noremat (nnx.value_and_grad on the whole module), fwd_donate, grad_donate
+(the same with the module donated to nnx.jit), split (jax.jit over
 (lora, frozen) states, gradient wrt the LoRA state only, frozen state an input but never an output),
 split_run (split, then run it 3 times for time and peak HBM)"""
 import json, os, sys, time
@@ -69,11 +70,12 @@ for v in variants:
         print("RUN", json.dumps(r), flush=True)
         continue
     model.config.remat_config = model_lib.RematConfig.NONE if v == "grad_noremat" else model_lib.RematConfig.DECODER
-    fn = fwd if v == "fwd" else grad
+    fn = fwd if v.startswith("fwd") else grad
+    kw = {"donate_argnums": 0} if v.endswith("_donate") else {}
     r = {"C": C, "variant": v}
     try:
         with mesh:
-            t = time.time(); comp = nnx.jit(fn).lower(model).compile(); r["compile_s"] = round(time.time() - t, 1)
+            t = time.time(); comp = nnx.jit(fn, **kw).lower(model).compile(); r["compile_s"] = round(time.time() - t, 1)
         ma = comp.memory_analysis()
         for k in ("temp_size_in_bytes", "argument_size_in_bytes", "output_size_in_bytes", "alias_size_in_bytes"):
             r[k.replace("_size_in_bytes", "_GiB")] = round(getattr(ma, k) / GiB, 2)

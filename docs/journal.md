@@ -66,3 +66,19 @@ must be checked against latest anyway. Runs on the pinned stack (venv, tunix@144
 - Tunix main added `WeightPlacement` (rl_cluster.py:85): with `rollout_engine="vanilla"` on the
   actor's mesh and dtype, actor and rollout hold the same arrays (`SHARED`, sync is a no-op, LoRA
   allowed). User asked for it as a rung: E1v in plan.md.
+
+### E1 (e) naive time-sharing, pinned stack (run e1e_naive, 11:27-11:44 UTC)
+
+- vLLM engine ready at 478 s (8.66 GiB weights + KV at util 0.85; HBM 13.7 GiB; host RSS 28 GiB
+  with the actor base parked in pinned host memory).
+- Step 0 rollout: 1 board x 2 games done at 942 s (first generate call 116 s, mostly first-call
+  compiles).
+- `switch:to_train` worked: 6.30 s total = KV free 0.003 s + vLLM weights to host 3.85 s + actor
+  base to chip 2.45 s; HBM 13.74 -> 9.06 GiB.
+- Then the train step failed: `RESOURCE_EXHAUSTED ... HLO temporaries (18.08G) exceeds available
+  HBM (15.75G)`. This is P4b's finding inside Tunix: `PeftTrainer` jits the step with `nnx.jit`
+  over the whole module (tunix/sft/peft_trainer.py:677 on main), and the module's frozen base is
+  not donated, so it is rewritten into new buffers. `switch:to_rollout` was never reached.
+- The process hung after the crash and was killed (process only).
+- Next, on the latest stack: P4b with the module donated (`fwd_donate`, `grad_donate`), then (e)
+  again with `--donate_model 1` if donation removes the copy.

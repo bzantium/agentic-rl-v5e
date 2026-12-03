@@ -4,5 +4,5 @@
 RUN=$1; shift
 mkdir -p "$RUN"
 cd /content/rl/v5e && NUM_PRECOMPILE_WORKERS=${NUM_PRECOMPILE_WORKERS:-16} HF_HUB_CACHE=/dev/shm/hf HF_HUB_OFFLINE=1 PYTHONPATH=/content/rl/v5e:/content/rl/recipe \
-  timeout ${T:-3600} /content/rl/venv/bin/python train_v5e.py --run_dir "$RUN" "$@" > "$RUN/stdout.log" 2>&1
+  timeout ${T:-3600} ${VENV:-/content/rl/venv_latest}/bin/python train_v5e.py --run_dir "$RUN" "$@" > "$RUN/stdout.log" 2>&1
 echo "exit $?" >> "$RUN/stdout.log"
