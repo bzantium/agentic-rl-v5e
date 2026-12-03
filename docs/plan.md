@@ -73,3 +73,11 @@ Startup (P5): cold vs warm persistent compile cache, the shape set cut to what t
   curves compare at equal steps, unless it meets the rule earlier with a clear gap.
 - E5 (held-out, 128 games) runs on the final checkpoint of each.
 - In the post, the comparison with the published curve is at the steps reached.
+
+## E3a/E3b eval (user, 2026-12-03)
+
+In-training eval off (eval interval above the step count; the split eval step stays installed).
+Held-out numbers come from offline eval of saved checkpoints with vLLM alone on the chip (LoRA
+merged into the weights, no trainer resident, KV pool at its maximum): E5 (128 held-out games) on
+the final checkpoint of each run and, if time allows, the same 128 games on every 10th checkpoint
+for a held-out curve. The training loop is rollout + train only.
