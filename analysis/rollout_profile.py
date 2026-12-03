@@ -11,9 +11,27 @@ import json, sys, collections
 
 def main(run_dir, bin_s=10.0):
   calls = [json.loads(l) for l in open(f"{run_dir}/gen_calls.jsonl")]
+  # Step boundaries: the trainer's step_end events (same clock as gen_calls: seconds since start),
+  # and the first update_actor of each step (training starts once the step's rollout is done).
+  ends, train_begin = [], {}
+  try:
+    for l in open(f"{run_dir}/events.jsonl"):
+      e = json.loads(l)
+      if e["event"] in ("step_end", "sync_weights:end"):
+        ends.append(e["s"])
+      if e["event"] == "update_actor:begin":
+        train_begin[len(ends)] = e["s"]
+  except FileNotFoundError:
+    pass
   by_step = collections.defaultdict(list)
   for c in calls:
-    by_step[c["step"]].append(c)
+    by_step[sum(1 for t in ends if t <= c["t0"])].append(c)
+  starts = [0.0] + ends
+  for k in range(len(ends)):
+    tb = train_begin.get(k)
+    if tb is not None:
+      print(f"step {k}: {ends[k] - starts[k]:.0f} s = rollout {tb - starts[k]:.0f} s (from the previous "
+            f"step's end to the first update_actor) + training and the rest {ends[k] - tb:.0f} s")
   for step, cs in sorted(by_step.items()):
     t0 = min(c["t0"] for c in cs); t1 = max(c["t1"] for c in cs)
     ev = sorted([(c["t0"], 1) for c in cs] + [(c["t1"], -1) for c in cs])
