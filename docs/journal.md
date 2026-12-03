@@ -439,3 +439,12 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   its generation-config sampling defaults, and `--free_shm` had deleted that /dev/shm copy. The
   trainer now leaves a symlink to the disk copy in its place (run.sh removes it before the next
   run). Retry `e1e2_d2d_8x8_b` queued after r3o (queue r3p).
+- `spd_v2_c64` (64 games in flight, 5 GiB KV, prefix cache flushed per optimizer step): worse.
+  After the warm-up (~400 s at the first call), 1,200-2,600 tok/s for a minute, then 200-300 tok/s
+  with 50-64 calls in flight, 25-50 tok/s near the end with 16-30 in flight; one turn (~100 tokens)
+  took ~30 s. 5 GiB holds 291k tokens (18,204 pages of 16); 64 game histories don't fit, so the
+  prefix cache cannot keep them and each turn re-prefills its whole game through a 2,048-token
+  prefill budget. Also 4 new compiles (64-sequence buckets) during the rollout. Killed at the end
+  of step 0's rollout (21:43) to save the time; profile in results/raw/spd_v2_c64. Queue r3q
+  replaces r3o at 32 in flight (decode buckets already compiled by the 24 runs): `spd_v2_c32`
+  (3 steps), `spd_v2_c32_nopfx`, `spd_v2_c32_s4`. analysis/rollout_profile.py reads gen_calls.
