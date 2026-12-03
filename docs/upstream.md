@@ -76,12 +76,30 @@ where, the workaround here, whether it still reproduces upstream, and a proposed
 - **Latest:** not hit on the latest stack: the vllm-tpu 0.34.0 install does not pull `kernels` (results/probe/p0_latest_freeze.txt). Drop unless it shows up again.
 - **Proposed fix:** issue only if it reproduces with the latest transformers and kernels.
 
+## U6. Tunix: the PEFT/RL train step copies the whole frozen base every step (module not donated)
+
+- **Project:** google/tunix @ 144717f and main @ 9fab907, flax 0.12.8 and 0.12.10
+- **Repro:** `results/probe/p4b_step_memory.py 2048 fwd fwd_donate grad grad_donate` (one v5e chip,
+  Gemma 4 E2B bf16 + LoRA r16); results in results/probe/p4b_c2048.log (pinned) and the latest-stack
+  log under results/raw/latest_probes/.
+- **Observed:** `nnx.jit` over the module returns every module variable as an output, so without
+  donation the 8.7 GiB frozen base is written to new buffers: HLO temporaries 17.53 GB (forward
+  only) and 18.66 GB (LoRA gradient) at 2,048 tokens, OOM on a 15.75 GiB chip. Donating the module
+  (`donate_argnums=0`) aliases it: 1.11 GiB and 3.25 GiB, the same as a hand-split
+  `jax.jit` over (LoRA, frozen) states (3.24 GiB). Inside the recipe this is the failure of run
+  `e1e_naive`: "HLO temporaries (18.08G) exceeds available HBM (15.75G)" in `update_actor`.
+  tunix/sft/peft_trainer.py:677 (main): `nnx.jit(train_step, donate_argnames=("optimizer",
+  "grad_accumulator"))`; the eval step at :680 has no donation either.
+- **Expected:** a LoRA step over a frozen base needs about the base plus activations, not twice
+  the base.
+- **Workaround here:** `--donate_model 1` in rl/train_v5e.py adds "model" to the donated names.
+- **Latest:** still reproduces on Tunix main @ 9fab907 with flax 0.12.10 (2026-12-03).
+- **Proposed fix:** PR: donate the model in the train step (and the eval step), or jit over split
+  (trainable, frozen) states so frozen leaves are inputs only. Possibly also a flax issue: `nnx.jit`
+  could skip outputting variables that the function did not change.
+
 ## Candidates (not confirmed as upstream bugs yet)
 
-- **NNX module-level jit copies the frozen base:** a LoRA step written as `nnx.jit` +
-  `nnx.value_and_grad` over the whole module needs 17.5-18.8 GB of temporaries regardless of
-  length (P4, P4b), against 3.25-4.77 GiB when the frozen state is split out. To check: whether
-  Tunix's trainer path does the same on one chip (E1), and the minimal flax repro.
 - **vLLM init with `load_format=dummy` on host RAM:** the recipe's random-weight vLLM init was
   OOM-killed on a 47 GB host (run `e1b_lora_vllm_randinit_hostoom`); to check how much host RAM
   the dummy init takes and whether it is expected.

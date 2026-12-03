@@ -180,6 +180,13 @@ def install(rl_engine, learner, mode, events, games_per_step, mesh, lora_alpha=3
   env_lib.GameLogger.listeners.append(ts.on_game)
   rl_engine.update_actor = ts.update_actor
   rl_engine.sync_weights = ts.sync_weights
+  # Tunix main (9fab907) has its own colocated hand-off: release_rollout_for_training frees the KV
+  # pool (and, with a separate copy, the weights the actor's state maps onto) before training, and
+  # maybe_restore_rollout_for_generation writes them back. With LoRA it would send only the LoRA
+  # leaves, which have no vLLM mapping (docs/upstream.md U1, U3). The switches above replace both.
+  for name in ("release_rollout_for_training", "maybe_restore_rollout_for_generation"):
+    if hasattr(rl_engine, name):
+      setattr(rl_engine, name, lambda *a, **k: None)
   try:  # one-time record of vLLM's weight tree (paths, shapes, dtypes, memory kinds) for rung (f)
     import json, os
     leaves = []

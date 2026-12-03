@@ -82,3 +82,15 @@ must be checked against latest anyway. Runs on the pinned stack (venv, tunix@144
 - The process hung after the crash and was killed (process only).
 - Next, on the latest stack: P4b with the module donated (`fwd_donate`, `grad_donate`), then (e)
   again with `--donate_model 1` if donation removes the copy.
+
+### Latest stack: first probes (11:46-11:50 UTC)
+
+- P2 bf16 load: 8.66 GiB, 6.9 s from /dev/shm, peak 8.66 GiB (jax 0.11.2).
+- P4b at 2,048 tokens: the module-level `nnx.jit` still needs 17.53 GB (forward) and 18.66 GB
+  (LoRA gradient) of temporaries; with the module donated, 1.11 GiB and 3.25 GiB, the same as the
+  hand-split step (3.24 GiB, 0.295 s). So the fix for the (e) crash is one donated argument in
+  Tunix's train step: `--donate_model 1` (docs/upstream.md U6).
+- Tunix main has its own colocated hand-off now (rl_cluster.py:366 `release_rollout_for_training`,
+  :404 `maybe_restore_rollout_for_generation`, called around training by the agentic learner at
+  agentic_rl_learner.py:1191). With LoRA and vLLM it would sync only LoRA leaves (U1, U3), so
+  timeshare.install turns both into no-ops and keeps its own switches.
