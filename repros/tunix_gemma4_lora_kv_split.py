@@ -18,8 +18,9 @@ flat = [
 out = m.preprocess_src_state(nnx.State.from_flat_path(flat))
 for path, v in out.flat_state():
   print(".".join(map(str, path)), v.value.shape)
-# Observed: the LoRA leaves come out as extra 'k_einsum.w' / 'v_einsum.w' entries with shapes
-# (2, 1, 256) and (1536, ...) slices, which the later shape check rejects with
+# Observed (Tunix main @ 9fab907, 2026-12-03): only 'layers.0.attn.k_einsum.w (2, 1, 256)' and
+# 'layers.0.attn.v_einsum.w (2, 1, 256)' come out: pieces of the LoRA B tensor replaced the real
+# k/v weights (1, 1536, 256). In a real sync the shape check then fails with
 # ShapeMismatchError "Cannot shrink dimension 1 for layers.0.attn.k_einsum.w: 2 -> 1".
 # Expected: only 'kv_einsum.w' is split; LoRA leaves are left alone (or mapped through
 # LORA_TO_HF_MAPPINGS, which is empty for Gemma 4).

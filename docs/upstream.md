@@ -23,7 +23,11 @@ where, the workaround here, whether it still reproduces upstream, and a proposed
 - **Workaround here:** the initial `load_checkpoint` is skipped (vLLM already loaded the same
   checkpoint and LoRA B starts at zero); later syncs pass a merged, LoRA-free state
   (rl/timeshare.py).
-- **Latest:** by code reading, still present on Tunix main @ 9fab907 (2026-12-02): same substring tests at mapping_vllm_jax.py:173 and :181, `load_checkpoint(state)` with the full state now at vllm_rollout.py:101. Runtime confirmation on the latest stack pending.
+- **Latest:** confirmed at runtime on Tunix main @ 9fab907 (2026-12-03, CPU, venv_latest):
+  `repros/tunix_gemma4_lora_kv_split.py` returns only `layers.0.attn.k_einsum.w (2, 1, 256)` and
+  `layers.0.attn.v_einsum.w (2, 1, 256)`: the LoRA B tensor (16, 2, 1, 256) was split as the kv
+  weight and its pieces replaced the real k/v weights (which should be (1, 1536, 256)); the base
+  weight and LoRA A are gone from the output.
 - **Proposed fix:** PR: compare the final path elements (`keys[-2:] == ('kv_einsum', 'w')`,
   `keys[-2:] == ('gate_proj', 'kernel')`) instead of substrings, and filter LoRA leaves in
   `VllmRollout.__init__` when the mapping has no LoRA entries.
