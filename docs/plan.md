@@ -1,13 +1,39 @@
 # Experiment plan
 
 Recipe fixed at windmaple/planestrike-gemma4-rl@5d03937 with its pinned versions; every change from
-it is a flag or a patch in this repo, named in `_run`. One chip: Colab TPU v5e-1.
+it is a flag or a patch in this repo, named in `_run`. Hardware: one Colab TPU v5e-1, nothing else.
+Unit rate assumption: at most 5 Colab units per hour of runtime (the tool doesn't expose it).
+Revised after plan review P1 (docs/reviews/P1, ledger P1-1..11).
 
 | id | question (hypothesis) | serves | where | thread | setup | metric | repeats | est. h | status |
 |---|---|---|---|---|---|---|---:|---:|---|
-| E1 | H1, H2: which configurations reach a first training step, and what each change frees | "The recipe asks for 52 GiB", "Two copies of the same 8.66 GiB", running HBM chart | body | T1 | the recipe's train script at mesh (1,1), 1 board x 2 games, run to the first optimizer step, one process per rung: (a) as published (fp32 full FT), (b) LoRA r16 bf16 actor + vLLM, (c) + LoRA merged into vLLM weights at sync, (d) + PLE gathered on the host for the trainer, (e) + KV/concurrency settings for 12k-token games | peak HBM by component (weights, LoRA+Adam, KV pool, activations), first failure and its message | 1 (memory is deterministic; recheck the final rung twice) | 1.5 | open |
-| E2 | H3: where a step's time goes on one chip and what concurrency buys | "Minutes per step" | body | T2 | fitted config, 8 boards x 8 games (the recipe's batch), 3 steps each at max_concurrency 8, 16, 24 (KV permitting) | seconds per step split into rollout, log-probs, train, weight sync; generated tokens/s | 3 steps per setting | 1.5 | open |
-| E3 | H4: does the shrunk recipe still learn | "Does it still learn" | body | T3 | fitted config, the recipe's hyperparameters except LoRA (lr chosen in E4), 8x8 games per step, checkpoints every 5 steps for resume across sessions, as many of 100 steps as the cap allows | train win rate, game length, invalid and repeated strikes per step (as the recipe logs) | 1 run | 14 | open |
-| E4 | LoRA learning rate: the recipe's 2e-6 is for full fine-tuning | one sentence in "A full fine-tune becomes LoRA" | repo | T3 | 10 steps each at lr 2e-6 and 2e-5 (r16, alpha 32), 4x8 games per step | train reward and win rate slope; sampler IS ratio | 1 each | 2 | open |
-| E5 | baseline and end point on held-out boards | TL;DR numbers, "Does it still learn" | body | T3 | the recipe's eval boards (seed offset 10,000,000), 32 boards x 1 game, temperature 0.7, base model and the final LoRA | win rate, game length; recipe baseline 9.4% / 22.44 | 1 (32 games each) | 0.7 | open |
-| C1 | rollout/trainer mismatch after merging LoRA into bf16 vLLM weights | how-it-was-measured note | repo | T1 | log `sampler_is` ratios and per-token logp difference at steps 1, 10, final | mean and p99 abs logp diff | from E3 logs | 0 | open |
+| E1 | H1, H2: which configurations reach a first optimizer step, and what each change frees | "The recipe asks for 52 GiB" (cites P2 for the published config), "The frozen base was copied every step", "Trainer and vLLM take turns", running HBM chart | body | T1 | the recipe's train script at mesh (1,1), 1 board x 2 games, to the first optimizer step, one process per rung: (b) LoRA r16 bf16 actor + vLLM, (c0) + Tunix `offload_to_cpu=True`, (c) + frozen base out of the trainer's traced state if Tunix copies it, (e) + per-phase time-sharing (vLLM weights and KV off the chip during training, trainer base off during rollout) with LoRA merged into vLLM's weights from a host copy of the base; PLE on host only if (e) fails | peak HBM by component (weights, LoRA+Adam, KV pool, temporaries), first failure and its message, seconds per host move; in (e) also the share of bf16 weights the merge changes and vLLM-vs-trainer logp difference after 3 syncs (P1-6) | 1 per rung (memory is deterministic; E3 repeats the last rung) | 2 | open |
+| E2 | H3: where a step's time goes; concurrency against the KV pool | "Minutes per step" | body | T2 | fitted config, the recipe's 8 boards x 8 games, 2 steps at the recipe's `max_concurrency` 24 and 2 at the largest that fits the KV pool (P3: 64 is fastest); a 20/28-request decode check for the padding dip (P1-8) | seconds per step split into rollout, log-probs, train, host moves, weight sync; generated tok/s | 2 steps per setting | 1 | open |
+| E4 | LoRA learning rate (the published command uses 2e-6 for a full fine-tune; script default 3e-6) | one sentence in "A full fine-tune becomes LoRA" | repo | T3 | 3 steps each at 2e-6 and 2e-5 (r16, alpha 32), 8 boards x 8 games so the update count matches E3 | per-update policy movement: clip fraction (epsilon 0.003/0.005), mean abs logp change, LoRA update norm; pick the rate whose clip fraction is nonzero and below about 0.2; not win rate (too noisy in 3 steps) | 1 each | 1 | open |
+| E3 | H4a, H4b: does the shrunk recipe still learn, at what pace | "Does it still learn", TL;DR | body | T3 | fitted config, the recipe's hyperparameters except LoRA and E4's lr, 8x8 games per step, LoRA + Adam checkpoint every 5 steps (about 0.3 GB, copied off the runtime) for resume; runs to the approved cap, length set from E2's measured step time | train win rate, game length, invalid and repeated strikes per step (as the recipe logs); clip fraction and grad norm for diagnosis | 1 run (one seed, said in the post) | 7 (about 45 steps at 9 min) | open |
+| E5 | H4c: held-out base vs final | TL;DR numbers, "Does it still learn" | body | T3 | the recipe's eval boards (seed offset 10,000,000), 32 boards x 4 games, temperature 0.7, base model and the final LoRA, same boards | win rate with 95% binomial intervals, game length (recipe baseline 9.4% on 32 games, 22.44 strikes) | 128 games each | 1 | open |
+| C1 | rollout/trainer mismatch over the run | how-it-was-measured note | repo | T1 | sampler IS ratios and per-token logp difference at steps 1, 10 and the last, from E3 logs | mean and p99 abs logp difference | from E3 logs | 0 | open |
+
+## Compute estimate
+
+Per E3 step at 8x8 games (from P3, P4b; replaced by E2's measurement before E3 starts): about 365k
+generated tokens (the published baseline: 255 tokens per turn, 22.4 turns per game) at 734 tok/s
+(24 requests) = 8.3 min, or at 1,281 tok/s (64) = 4.8 min if the KV pool allows; 64 train
+sequences at about 1.4 s plus log-probs = about 2 min; host moves and sync under 0.5 min. So 7-11
+min per step early, less as games shorten (22 to 16 strikes in the published run). Each process
+start (vLLM warm-up) costs 6.5-10 min.
+
+| item | h |
+|---|---:|
+| E1 | 2 |
+| E2 | 1 |
+| E4 | 1 |
+| E3 (about 45 steps) | 7 |
+| E5 | 1 |
+| subtotal | 12 |
+| follow-ups and restarts (about 30%) | 4 |
+| total | 16 h, at most 80 units |
+
+Options for the cap: 40 units (8 h) leaves E3 about 2.5 h, about 15-20 steps, enough for H4a only;
+80 units (16 h, recommended) reaches step 40-50, past the published curve's constant-lr phase
+(steps 0-40); about 125 units (25 h) for the full 100 steps.

@@ -9,8 +9,9 @@
 - **Reader:** ML engineers who know GRPO and LoRA and have used JAX or vLLM, and who want to try
   agentic RL without an 8-chip TPU host. They have seen the Google post, not its code.
 - **Promise:** The Plane Strike recipe runs on one 16 GB v5e chip after <N> changes, and here is
-  what each one cost and bought; trained that way, Gemma 4 E2B goes from <x>% to <y>% win rate in
-  <k> steps (<h> hours), against 9.4% -> ~95% in 100 steps on the v6e-8. <!-- FINAL -->
+  what each one cost and bought; trained that way, Gemma 4 E2B's training win rate reaches <y> by
+  step <k> (the published v6e-8 curve: <y_pub> at that step), and on 128 held-out games it goes
+  from <a>% to <b>%, in <h> hours on one chip. <!-- FINAL -->
 - **Main question:** What has to give to fit a full-weight, 8-chip agentic RL recipe on one
   16 GB chip, and is what is left still a recipe that learns?
 - **Prior work:**
@@ -35,11 +36,21 @@
     Adam.
   - P2 `p2_fp32.log`, `p2_bf16.log`: the recipe's fp32 actor runs out of HBM while loading (peak
     15.69 of 15.75 GiB); a bf16 actor loads at 8.66 GiB.
-  - P3 `p3_*.log`: vLLM alone: weights 8.66 GiB, KV cache 321,344 tokens in the 5.5 GiB left at
-    `gpu_memory_utilization=0.9`; <throughput>. So actor + vLLM in bf16 need 17.3 GiB before any
-    KV cache or activation: the central wall.
-  - P4 `p4_*.log`: one LoRA (r=16, 23.8M params) GRPO train step on one 512+C token sequence:
-    <peak HBM and seconds per C>.
+  - P3 `p3_u0.9.log` (warm), `p3_u0.9_run1_cold_timeout.log` (cold): vLLM alone: weights 8.66 GiB,
+    KV cache 321,344 tokens in the 5.5 GiB left at `gpu_memory_utilization=0.9`. Engine start
+    584 s cold, 388 s with a warm XLA cache (almost all of it Python-side lowering of the warm-up
+    shapes; `SKIP_JAX_PRECOMPILE` and `NUM_PRECOMPILE_WORKERS` exist). Decode, 246-token prompt
+    and 2,048 new tokens per request: 122 tok/s at 1 request, 732 at 8, 1,088 at 16, 734 at 24
+    (the recipe's `max_concurrency`), 890 at 32, 1,281 at 64 (each run twice, within 1.5%). Not
+    monotonic (24 is likely padded to a 32 batch). 64 games of up to 12k tokens need more than the
+    321k-token pool, so the best setting is a KV-budget question.
+  - P4 `p4_r16_c1024.log`, P4b `p4b_c2048.log`, `p4b_c11776.log`: a LoRA (r=16, 23.8M params)
+    GRPO step written the usual NNX way (`nnx.jit` + `nnx.value_and_grad` over the module) needs
+    18.8 GB of XLA temporaries at any length from 2.5k to 12.3k tokens, and the forward alone
+    17.5 GB: a weight-sized copy, not activations. Splitting the frozen base out of the traced
+    state (gradient over the LoRA state only, base an input that is never an output) compiles to
+    3.25 GiB of temporaries at 2.5k tokens and 4.77 GiB at 12.3k, and runs in 0.30 s and 1.99 s
+    per sequence. Whether Tunix's own trainer path hits the copy is E1's first question.
   - Tunix's Gemma 4 vLLM mapping has no LoRA entries, so LoRA can't reach vLLM as an adapter; the
     agentic learner needs vLLM server mode (the vanilla engine would play games one call at a time).
 - **Narrative style:** optimization journey, because the material is a baseline (the recipe as
@@ -47,30 +58,41 @@
   measured cost in GiB or seconds; it ends with the learning curve, which is the payoff. No borrowed
   style unless a wall turns into a real investigation (then one section).
 - **Hypotheses:**
-  - H1: The recipe as published can't start on one v5e chip, and LoRA alone doesn't fix it: a bf16
-    trainer and vLLM each hold the 8.66 GiB base. (false if LoRA + vLLM in bf16 reach a first
-    training step)
-  - H2: Moving the frozen PLE table (4.38 GiB) off the trainer's HBM, gathering per-layer inputs on
-    the host, lets trainer and vLLM coexist with room for a useful KV cache. (false if the
-    combination still OOMs at the recipe's sequence length with at least 8 concurrent games)
-  - H3: Rollout dominates the step time on one chip, so a 100-step run takes more than one Colab
-    session; time per step falls with concurrency until the KV cache runs out. (false if training
-    takes more than half the step, or the run fits in one session)
-  - H4: With LoRA and the fitted settings, training win rate rises at least as far as the recipe's
-    curve did by the same step (0.45 by step 30 on the v6e-8), and held-out win rate ends well above
-    the 9.4% baseline. (false if the win rate is flat after 30 steps)
+  - H1: The recipe as published can't start on one v5e chip, and LoRA alone doesn't fix it: the
+    trainer step (8.67 GiB of weights + 4.8 GiB of temporaries at 12k tokens, once the weight-sized
+    copy is gone) and vLLM (8.66 GiB + KV cache) can't be resident together. (false if a LoRA actor
+    and vLLM in bf16 reach a first optimizer step side by side)
+  - H2: Time-sharing the chip makes it fit: one side's weights move to host RAM (47 GB) while the
+    other runs, and back, for seconds per step against minutes of rollout. Tunix's own
+    `offload_to_cpu=True` is tried first; it moves the rollout model around every generate call,
+    which the agentic learner makes once per turn per game, so a per-phase scheme is expected to
+    be needed. Moving the frozen PLE table (4.38 GiB) off the trainer is the fallback. (false if
+    the fitted configuration can't run 8 concurrent 12k-token games, or the moves, the anchor
+    snapshot copy included, cost more than 10% of a step)
+  - H3: Rollout dominates the step time (about 5-8 of 7-10 minutes at the recipe's 8x8 games),
+    and the concurrency that fits the KV pool is worth more than any training-side change: P3
+    gives 734 tok/s at the recipe's 24 against 1,281 at 64. (false if training is more than half
+    of the step, or the best setting that fits gains less than 20% over 24)
+  - H4a: The shrunk recipe learns: the smoothed training win rate (5-step mean) gains at least
+    0.10 between steps 0-4 and 16-20 (per-step SD is about 0.06 at 64 games and p near 0.4).
+    (false if it gains less)
+  - H4b: It keeps the published pace: at the last step the cap reaches (30-50), the smoothed
+    training win rate is within 0.10 of the published curve at that step (about 0.45 at 30, 0.6
+    at 45, read from sample_train_curves.png). (false if more than 0.10 below)
+  - H4c: On 128 held-out games (32 boards x 4, the recipe's eval seeds), the final LoRA beats the
+    base model on the same boards, with non-overlapping 95% intervals.
 - **Structure:**
 
   | part | section | job | words |
   |---|---|---|---:|
   | opening | hook, the recipe, one chip, TL;DR | the question and the answer in numbers | 350 |
-  | baseline | The recipe asks for 52 GiB | budget table: what the v6e-8 run holds, P1/P2 | 350 |
-  | wall 1 | A full fine-tune becomes LoRA | fp32 actor + Adam -> frozen bf16 + LoRA; what LoRA changes for vLLM sync (merge) | 450 |
-  | wall 2 (core) | Two copies of the same 8.66 GiB | trainer and vLLM both hold the base; PLE off the chip; running HBM chart | 800 |
-  | wall 3 | 12k-token games in what is left | KV cache, concurrency, activations, chunked log-probs | 500 |
-  | wall 4 | Minutes per step | where a step's time goes; what concurrency bought; sessions and resume | 450 |
-  | payoff | Does it still learn | win-rate curve vs the published one, held-out eval | 450 |
-  | ending | lessons, what's left, try it yourself / code link | 2-3 bold lessons | 350 |
+  | baseline | The recipe asks for 52 GiB | budget table of the published run against 15.75 GiB (P1, P2) | 300 |
+  | wall 1 | A full fine-tune becomes LoRA | fp32 actor + Adam -> frozen bf16 base + LoRA; the learning-rate question in one paragraph | 400 |
+  | wall 2 | The frozen base was copied every step | the 17.5 GB of temporaries and the split-state fix (P4b), if Tunix's path has it too | 450 |
+  | wall 3 (core) | Trainer and vLLM take turns on one chip | the two resident sets can't coexist; what moves to host and when; LoRA merged into vLLM's weights at sync; running HBM chart | 800 |
+  | wall 4 | Minutes per step | where a step's time goes; concurrency against the KV pool (one sentence on start-up and resume, details in the repo) | 450 |
+  | payoff | Does it still learn | training curve against the published one up to step k; held-out base vs final, 128 games | 450 |
+  | ending | lessons, what's left, try it yourself / code link | 2-3 bold lessons | 300 |
 
 - **One post or a series:** one post.
 - **Title candidates:**
@@ -83,7 +105,8 @@
   candidates: (a) stacked HBM bars per stage with the chip line, (b) one 8-chip grid collapsing to
   one chip with the parts that moved off (PLE, Adam, fp32) drawn outside, (c) the win-rate curve on
   one chip over the published curve, small budget bar inset.
-- **Out of scope:** full fine-tuning on v5e (doesn't fit; no host-offload Adam); other games or
+- **Out of scope:** any other chip: the post stays on one v5e-1 (a 32 GB v6e-1 was considered
+  and rejected; at most one line says why); full fine-tuning on v5e (doesn't fit; no host-offload Adam); other games or
   models; turn-level credit assignment; Gemma 4 E4B; comparing against GPUs; tuning the recipe's
   reward or prompts; vLLM-TorchTPU.
 - **Companion repo:** working name `agentic-rl-v5e` (local only until Gate A approves the name).

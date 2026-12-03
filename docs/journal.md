@@ -19,4 +19,15 @@
 - **Decisions:** working repo name `agentic-rl-v5e`; recipe pinned at
   windmaple/planestrike-gemma4-rl@5d03937 with its tested versions (tunix@144717f, jax 0.11.0,
   libtpu 0.0.44, vllm-tpu 0.29.0) so the only change is the hardware and what it forces.
+- **Probes after P3/P4:** LoRA step written with nnx.jit over the module needs 17.5-18.8 GB of
+  temporaries regardless of length (a weight-sized copy); split state brings it to 3.25-4.77 GiB.
+  vLLM warm start 388 s; decode 122-1,281 tok/s over 1-64 requests, dip at 24.
+- **Review:** plan review P1: 11 gaps from 3 lenses (high 5, medium 5, low 1), all checked in this
+  session against the files (no Workflow tool, no separate skeptics); 0 refuted, 1 partly
+  ("recipe lr is 3e-6": the published command uses 2e-6). All folded into brief and plan.
+- **Decisions:** user: one v5e-1 only, no v6e run (coordinator message); promise split into a
+  train-curve pair and a held-out pair; E3 length set by the cap, not fixed at 100; E4 decides by
+  policy movement; E1 adds Tunix's `offload_to_cpu=True` before any custom scheme.
+- **Compute so far:** runtime up since about 08:45 UTC (user allocation); my probes 09:37-10:50
+  UTC, about 1.2 h, at most about 6 units at the assumed rate (about 10.5 units since allocation).
 - **Next:** Gate A.
