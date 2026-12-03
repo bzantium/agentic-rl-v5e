@@ -1,7 +1,9 @@
 """vanilla_v2 engine counters: what the scheduler does with the KV pool.
 
 Every 10 s (and only while something changed) one line in run_dir/kv_stats.jsonl:
-  prefill_tokens / decode_tokens  tokens the scheduler put into steps since the last line
+  prefill_tokens / decode_tokens  tokens the scheduler put into steps since the last line (a decode
+                                  entry counts 1 per scheduling; with num_scheduler_steps=k it
+                                  samples up to k tokens)
   prefix_hit_tokens               prompt tokens served from the prefix cache instead of prefilled
   preemptions                     requests pushed back to pending to free KV pages (they re-prefill)
   device_pages_used / _total      KV occupancy per page pool (sliding-window and global caches
