@@ -47,5 +47,12 @@ concurrency 16, about 20 min of chip time each including engine start. Also not 
 log: the "Using default RPA kernel" line 0.29 prints, so the kernel choice could differ; a jax
 profile of one decode window at 16 requests would show it. Both pending a runtime.
 
+**Confirmed (15:01 UTC, runtime agrl-v5e-a7):** vLLM 0.34 at max_model_len 12,544 gives 122.7 /
+124.6 (c1), 732.9 / 733.5 (c8), 1,087.8 / 1,090.6 (c16) tok/s, the same as 0.29 at 12,544 (122,
+732, 1,088). The gap was my probe's max_model_len (16,384), not the version; no regression, nothing
+for docs/upstream.md. (results/raw/latest_probes/p3_u0.9_len12544.log once the run ends.) The
+16,384 run does show that max_model_len alone costs up to about 10% of decode throughput at 16
+requests, since the per-request page table walked every step grows with it.
+
 For the post: rollout numbers come from the stack the main run uses (latest), with the recipe's
 max_model_len (512 + 11,776 + 256 = 12,544); at most one line on this.
