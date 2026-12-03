@@ -362,7 +362,16 @@ cluster_config = rl_engine_lib.ClusterConfig(
     rollout_config=rollout_config,
 )
 
-grpo_config = GRPOConfig(
+def _known_kwargs(cls, **kw):
+  """Drops options the installed Tunix no longer has, and logs them (API breaks, journal)."""
+  import dataclasses as _dc
+  names = {f.name for f in _dc.fields(cls)}
+  dropped = sorted(k for k in kw if k not in names)
+  if dropped:
+    events.log("config_options_dropped", cls=cls.__name__, dropped=dropped)
+  return {k: v for k, v in kw.items() if k in names}
+
+grpo_config = GRPOConfig(**_known_kwargs(GRPOConfig,
     num_generations=args.num_generations,
     num_iterations=1,
     max_response_length=args.max_response_length,
@@ -380,8 +389,8 @@ grpo_config = GRPOConfig(
     off_policy_steps=0,
     episode_timeout=args.episode_timeout,
     overlong_filter=False,
-    exact_token_continuity=True,
-)
+    exact_token_continuity=True,  # removed on Tunix main (9fab907); the recipe set it
+))
 
 if args.timeshare != "none":
   # The actor's frozen base waits in host RAM while vLLM loads and rolls out (rl/timeshare.py).

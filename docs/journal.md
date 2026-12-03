@@ -170,3 +170,8 @@ runtimes were us-west4). In all, 23 requests over 1 h 50 min since the third los
 Keepalive per skills/colab-runtime: get_runtime every 5 min (token rewritten to .cache/colab.env),
 a short execute_code every 10 min, hostmon.log each minute, the 90 s mirror. Bootstrap and the
 queue (e, E1v, P3 at 12,544) started at 14:43.
+- API break on Tunix main: `GRPOConfig(exact_token_continuity=...)` no longer exists ("unexpected
+  keyword argument"); the option is gone from the code base (no reference left on main). The
+  trainer now drops options the installed config class lacks and logs them
+  (`config_options_dropped`). Both queued runs stopped there at about 30 s; P3 at 12,544 runs
+  first, then queue_r3b reruns (e) and E1v.
