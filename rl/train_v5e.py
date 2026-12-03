@@ -449,7 +449,10 @@ try:
   learner.train(train_dataset, eval_dataset=eval_dataset)
 except BaseException as e:  # keep the failure as data
   events.log("crash", error=f"{type(e).__name__}: {str(e)[:2000]}")
-  raise
+  import traceback
+  traceback.print_exc()
+  sys.stdout.flush(); sys.stderr.flush()
+  os._exit(1)  # the process hung after a crash with vLLM's engine threads alive (run e1e_naive)
 absl_logging.info("Training finished in %.1f h", (time.time() - t0) / 3600)
 games_writer.close()
 sys.stdout.flush()
