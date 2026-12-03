@@ -312,3 +312,11 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   engines' tok/s compare at the same lengths. vanilla_v2 itself showed no correctness problem.
 - Queue r3h (on the runtime): P6 throughput (no LoRA, LoRA r16; concurrency 24, 64), then E1A at
   1 board x 2 games, then the recipe's 8x8, both with `--rollout_engine vanilla_v2`.
+- P6 vanilla_v2 alone, no LoRA, 0.9 HBM, max length 12,544, 64 sequences, EOS ignored (2,048 tokens
+  per request, as P3), num_scheduler_steps 1 (17:00-17:11): concurrency 24: 123.6 tok/s on the
+  first call (compiles), 404.7 on the second; concurrency 64: 587.0 first, 3,677.8 second
+  (131,072 tokens in 35.6 s). HBM 14.17 GiB in use after engine build (weights 8.7 + pool), peak
+  14.37. Engine build 0.4 s (no separate load: it runs the model it is given). vLLM 0.34 alone at
+  12,544: 737 (24) and 1,276 (64). The 64 number is far above vLLM's and above vanilla_v2's own 24
+  number per step, so I don't trust it yet: two reps are too few when the first one compiles; the
+  NSTEPS=8 run repeats both. Host RSS of the probe grew to 20.6 GB by the end (outputs kept).
