@@ -253,3 +253,7 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   shell itself.
 - First gen_stats of E1v 8x8 (after 3 min, includes first-call compiles): 26 calls, 10,262
   tokens in 169 busy seconds = 61 tok/s with 24 calls in flight (vLLM at 24: 737 tok/s).
+- E1v 8x8 at 600 s: 172 calls, 65,698 generated tokens, 24 calls in flight; cumulative 113.5
+  tok/s per busy second, 128 tok/s between 340 and 600 s (after compiles). vLLM 0.34 alone at 24
+  requests: 737 tok/s (P3). HBM 10.3-12.5 GiB in use, peak 14.2 GiB (shared copy 8.8 + 24
+  per-call caches); host available 13-15 GB. 382 tokens per call so far.
