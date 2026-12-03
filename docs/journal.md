@@ -161,3 +161,12 @@ Requests: 13:52 to 14:09 UTC, eight `create_runtime` calls for v5e-1: seven "ope
 out" with nothing created (`list_runtimes` empty), then "Precondition check failed"
 (FAILED_PRECONDITION: no capacity, quota, or too many runtimes), while `list_runtime_specs` still
 lists v5e-1 as eligible. Retrying every 2 min.
+
+### Fourth runtime: agrl-v5e-a7 (europe-west4), granted 14:42 UTC
+
+Series B (user: every 2 min, 30 attempts, readable runtimeIds): attempts 1 to 6 from 14:29 timed
+out with nothing created; attempt 7 at 14:41 granted `agrl-v5e-a7` in europe-west4 (the earlier
+runtimes were us-west4). In all, 23 requests over 1 h 50 min since the third loss.
+Keepalive per skills/colab-runtime: get_runtime every 5 min (token rewritten to .cache/colab.env),
+a short execute_code every 10 min, hostmon.log each minute, the 90 s mirror. Bootstrap and the
+queue (e, E1v, P3 at 12,544) started at 14:43.
