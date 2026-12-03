@@ -329,3 +329,11 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   length 12,544, 2,048 tokens per request with EOS ignored). The c64 numbers with and without LoRA
   are within 1%. HBM: 14.17 GiB in use after engine build, peak 14.40 GiB. Host RSS of the probe
   process grows during the runs (22.7 GB at the end of the LoRA run), to watch in E1A.
+- P6 no LoRA, num_scheduler_steps 32 (17:40-17:56), three reps: c24 99.3, 410.1, 2,050.6; c64
+  636.8, 3,664.5 (and a third). Scheduler steps 1, 8 and 32 give the same steady state (c64 3,678,
+  3,660, 3,665; c24 2,051 at 32, 2,006 with LoRA at 8); what changes is nothing measurable, so
+  E1A uses 8.
+- E1A small (1 board x 2 games, vanilla_v2, Tunix branch with fixes 0001-0004) started 17:55: the
+  RL engine was ready 1.3 s after `before_rl_engine` (28 s into the run), HBM 8.71 GiB before
+  (actor, one copy) and 14.17 GiB after (+5.46 GiB KV pool, no second weight copy: placement
+  SHARED).
