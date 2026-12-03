@@ -482,5 +482,6 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   so far: the scheduler prefilled 7.74M tokens in step 1 for 383k generated (20 prefill tokens
   per generated one), and tok/s falls within the step from ~1,760 to ~280 as games get longer.
   KV occupancy peaked at 34-36 % of the 5 GiB pool, zero preemptions: at 32 in flight the pool
-  is not the limit. So the 0003 flush (on+flush) keeps nearly all the cache's value; the flush
-  only costs one re-prefill per in-flight game per optimizer step (8 per step at splits 8).
+  is not the limit. So on+flush keeps nearly all the cache's value: with on-policy steps the
+  flush runs after the step's rollout is done, when no game is in flight, so it only drops the
+  shared system-prompt pages carried over from the previous step.
