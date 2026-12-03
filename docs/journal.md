@@ -434,3 +434,8 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   weights a step ends at the learner's per-step metrics call (`step_end` event), which also fixes
   the `step` field in events (it stayed 0 on vanilla_v2). New flag `--v2_prefix_caching`; queue r3o
   now also runs prefix caching off (`spd_v2_c64_nopfx`) to price caching on + flush against off.
+- `e1e2_d2d_8x8` (vLLM, d2d time-share, 8x8, splits 8): engine ready after 674 s (warm-up
+  compiles), then crashed at the first generate call: vLLM re-reads the model config by path for
+  its generation-config sampling defaults, and `--free_shm` had deleted that /dev/shm copy. The
+  trainer now leaves a symlink to the disk copy in its place (run.sh removes it before the next
+  run). Retry `e1e2_d2d_8x8_b` queued after r3o (queue r3p).

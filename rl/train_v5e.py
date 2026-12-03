@@ -474,10 +474,13 @@ events.log("after_gc")
 if args.free_shm:
   import shutil, subprocess
   shm = os.environ.get("HF_HUB_CACHE", "/dev/shm/hf")
-  if shm.startswith("/dev/shm"):
+  if shm.startswith("/dev/shm") and not os.path.islink(shm):
     if not os.path.exists("/content/rl/hf/models--google--gemma-4-E2B-it"):
       subprocess.run(["cp", "-a", shm + "/.", "/content/rl/hf/"], check=True)
     shutil.rmtree(shm, ignore_errors=True)
+    # vLLM re-reads the model's config by path at every generate call (generation config for
+    # its sampling defaults; run e1e2_d2d_8x8 crashed there), so the path must keep resolving.
+    os.symlink("/content/rl/hf", shm)
     events.log("shm_checkpoint_freed")
 if args.timeshare != "none":
   timeshare.install(rl_engine, None, mode=args.timeshare, events=events,
