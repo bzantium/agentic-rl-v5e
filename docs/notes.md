@@ -56,3 +56,15 @@ requests, since the per-request page table walked every step grows with it.
 
 For the post: rollout numbers come from the stack the main run uses (latest), with the recipe's
 max_model_len (512 + 11,776 + 256 = 12,544); at most one line on this.
+
+## Tunix vanilla rollout under the agentic learner (E1v, py-spy at 15:42 UTC)
+
+Each agent turn is its own `generate` call with one prompt; with `max_concurrency` 24 the calls run
+in parallel threads (8 seen in one dump), and every call builds its own sample state:
+`Sampler.init_sample_state` -> `Gemma4.init_cache` allocates a fresh KV cache of batch 1 x
+`cache_size` (512 + 11,776 + 256 = 12,544 tokens) per call (sampler.py:464, gemma4/model.py:955),
+pads the prompt to a power of two (`left_pad_prompt_tokens`, utils.py:2612), and copies the result
+back with `device_get` (sampler.py:1050). So there is no shared KV pool and no batching across
+agents: concurrency is bounded by how many 12,544-token caches fit next to the shared weights, and
+each call pays cache allocation and host round trips. gen_stats (events.py) measures the
+resulting tok/s from the 8x8 run on.

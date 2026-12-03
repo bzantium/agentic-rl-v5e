@@ -4,7 +4,8 @@ Every line has the wall time `t`, seconds since start `s`, the global step, HBM 
 (GiB), and host RSS (GiB). `instrument` wraps the RL engine's phase methods; the first call of
 each phase in a step is logged, plus the end of each weight sync.
 """
-import json, os, threading, time
+import json
+import os, threading, time
 import jax
 
 GiB = 2**30
@@ -82,7 +83,47 @@ class Events:
           ev.log(f"{name}:end", dur_s=round(time.time() - t, 3))
     setattr(obj, name, wrapped)
 
+  def _gen_stats(self, rl_engine):
+    """Counts every generate call: completion tokens, calls in flight, and the wall time with at
+    least one call in flight; logs `gen_stats` at most once a minute (rollout tok/s at the batch
+    the engine actually runs)."""
+    fn = rl_engine.generate
+    ev = self
+    st = {"calls": 0, "tokens": 0, "prompts": 0, "inflight": 0, "max_inflight": 0, "busy_s": 0.0,
+          "busy_since": None, "last_log": time.time()}
+    lock = threading.Lock()
+
+    def wrapped(*a, **k):
+      with lock:
+        if st["inflight"] == 0:
+          st["busy_since"] = time.time()
+        st["inflight"] += 1; st["max_inflight"] = max(st["max_inflight"], st["inflight"])
+      out = None
+      try:
+        out = fn(*a, **k)
+        return out
+      finally:
+        n = 0; m = 0
+        try:
+          for t in (out.tokens if out is not None else []):
+            n += len(t); m += 1
+        except Exception:  # pylint: disable=broad-except
+          pass
+        with lock:
+          st["inflight"] -= 1; st["calls"] += 1; st["tokens"] += n; st["prompts"] += m
+          now = time.time()
+          if st["inflight"] == 0 and st["busy_since"] is not None:
+            st["busy_s"] += now - st["busy_since"]; st["busy_since"] = None
+          if now - st["last_log"] >= 60:
+            busy = st["busy_s"] + ((now - st["busy_since"]) if st["busy_since"] else 0)
+            ev.log("gen_stats", calls=st["calls"], prompts=st["prompts"], gen_tokens=st["tokens"],
+                   busy_s=round(busy, 1), tok_per_busy_s=round(st["tokens"] / max(busy, 1e-9), 1),
+                   max_inflight=st["max_inflight"])
+            st["last_log"] = now
+    rl_engine.generate = wrapped
+
   def instrument(self, rl_engine):
+    self._gen_stats(rl_engine)
     self._wrap(rl_engine, "generate")
     self._wrap(rl_engine, "update_actor")
     self._wrap(rl_engine, "get_actor_per_token_logps")
