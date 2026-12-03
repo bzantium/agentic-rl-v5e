@@ -220,6 +220,12 @@ Nothing pushed or filed.
 
 ## Candidates (not confirmed as upstream bugs yet)
 
+- **Tunix agentic RL cannot micro-batch below one group:** the train micro-step is
+  `train_micro_batch_size * num_generations` sequences (agentic_rl_learner.py:1253-1272), so with
+  `num_generations=8` the smallest step holds 8 full games. On a v5e-1 with 8 x 12,544-token games
+  the train step needs 31.07 GiB of temporaries (run `e1a_v2_8x8_c`). A sequence-level micro-batch
+  (with gradient accumulation scaled to match) would let one chip train the recipe's groups.
+
 - **Tunix PEFT eval step is not micro-batched:** in RL, `update_actor` runs the actor trainer's eval
   loss over each eval example as one batch (a whole group of `num_generations` games), while
   training honors `train_micro_batch_size`. With 8 games of up to 12,544 tokens on a v5e-1 the

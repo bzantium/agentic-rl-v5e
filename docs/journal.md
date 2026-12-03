@@ -377,3 +377,16 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   and fit. In-training eval is off for E3 by plan, so `--eval_every 0` now passes no eval set
   (Tunix then skips the step-0 eval). Logged as a candidate upstream gap (eval loss not
   micro-batched). E1A 8x8 relaunched as `e1a_v2_8x8_c` at 19:20 (queue r3k).
+- E1A 8x8 third try (`e1a_v2_8x8_c`, 19:20-19:41, no in-training eval): the rollout of the step's
+  64 games finished in 20 min (generate from 22 s to 1,221 s; 369,786 tokens; about 8 min of it the
+  warm-up, the cache hitting as in the run before). 16 of 64 games won, mean length 21.5 turns, 50
+  of 64 at the 23-turn cap. HBM peak 14.17 GiB. Then `update_actor` failed in the train step itself:
+  `RESOURCE_EXHAUSTED ... HLO temporaries (31.07G) exceeds available HBM (15.75G). HLO module:
+  jit_pure_train_step.` Tunix's agentic learner slices the batch into micro-steps of
+  `train_micro_batch_size * num_generations` sequences
+  (tunix/rl/agentic/agentic_rl_learner.py:1253-1272), so the smallest micro-step is one whole group
+  of 8 games, up to 8 x 12,544 tokens. The small run's groups of 2 fit (peak 14.08 GiB). This is
+  not about the rollout engine: the recipe's 8-game groups have never been through a train step on
+  one chip with any engine (the vLLM runs stopped earlier). Getting past it needs micro-steps
+  smaller than a group (a Tunix change: slice by sequences and scale gradient accumulation to
+  match), or shorter groups. Stopped here to report (about 2 h of Tunix changes so far).
