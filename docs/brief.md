@@ -147,3 +147,11 @@
   main run is done with both (E3a, E3b: same config, seed, LoRA settings, data order), each with
   E5's held-out eval; the faster runs first; checkpoints every 5 steps. Win-rate curves and step
   times are reported side by side. Expected chip time is journaled before E3 starts.
+- (2026-12-03, later) The legacy `vanilla` engine is out of the study: not in the post, not in the
+  comparison table; its E1v logs stay in the repo as a superseded note. Only `vanilla_v2` (Tunix's
+  current native engine: continuous batching, paged KV) and vLLM are compared. E3a = vanilla_v2,
+  E3b = vLLM (with e2/f if they win). vanilla_v2 goes first in the queue: throughput and HBM at
+  concurrency 24/64, then one shared copy with LoRA, then a full step.
+- Where vanilla_v2 can't be used as is, fix it as small commits on a local Tunix branch pinned to
+  main @ 9fab907 (`../tunix-v5e`, branch `v5e-fixes`), with an upstream entry, repro and test
+  per fix, written to become a PR; nothing pushed or filed. Report if it needs more than about 3 h.

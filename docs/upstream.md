@@ -1,10 +1,23 @@
 # Upstream bugs and gaps
 
-Gate B priority (user, 2026-12-03): U6 as a PR, U1 as a PR, U3 as an issue then a merge-on-sync
+Gate B priority (user, 2026-12-03): U6 as a PR (now branch commit fcafb7aa), U1 as a PR, U3 as an issue then a merge-on-sync
 PR if ours works, U2 as a design issue later, U4 as a vllm-tpu issue. Nothing filed yet.
 
 Found during this run; nothing has been filed. Each entry: project and version, what happens,
 where, the workaround here, whether it still reproduces upstream, and a proposed fix.
+
+## Tunix fix branch
+
+Fixes are small commits on a local branch, not monkeypatches: `../tunix-v5e` (sibling of this
+repo), branch `v5e-fixes` off google/tunix main @ 9fab9073 (the commit `venv_latest` pins). Push is
+disabled on its remote. The runs install it with `uv pip install --no-deps` over the pinned main;
+the patches are exported to `patches/tunix/` (`git am` onto 9fab9073 reproduces the branch).
+Nothing pushed or filed.
+
+| Patch | Commit | Entry | Status |
+|---|---|---|---|
+| 0001 paged_attention: leave out_dtype to Tokamax when it is the query dtype | 854211ad | U8 | PR ready |
+| 0002 peft_trainer: jit LoRA steps with the frozen base as input only | fcafb7aa | U6 | PR ready |
 
 ## U1. Tunix: Gemma 4 vLLM mapping splits LoRA tensors as if they were the fused kv weight
 
@@ -100,9 +113,47 @@ where, the workaround here, whether it still reproduces upstream, and a proposed
   aliased (a fresh copy of the frozen weight every step); with the module donated, 64.3 MiB
   aliased. On the chip (P4b, Gemma 4 E2B, 2,048 tokens) the same difference is 18.66 GB of
   temporaries vs 3.25 GiB.
-- **Proposed fix:** PR: donate the model in the train step (and the eval step), or jit over split
-  (trainable, frozen) states so frozen leaves are inputs only. Possibly also a flax issue: `nnx.jit`
-  could skip outputting variables that the function did not change.
+- **Fix (branch commit fcafb7aa, PR ready):** for LoRA models `PeftTrainer` jits train and eval
+  steps over split (frozen base, rest) states; the frozen base is an input only, the rest, the
+  optimizer and the accumulator are donated and written back. Non-LoRA models keep `nnx.jit`.
+  Donating the whole module was not chosen: it aliases the memory but replaces the arrays, which
+  breaks a colocated rollout sharing them. Test:
+  `tests/sft/peft_trainer_test.py::test_lora_training_keeps_frozen_base_arrays` (base arrays are
+  the same live objects after training; the `nnx.jit` path replaces every one; LoRA weights match
+  between the two paths). The whole file passes on CPU (91 tests). Replaces rl/split_step.py.
+  Possibly also a flax issue: `nnx.jit` could skip outputting variables the function did not
+  change.
+
+## U8. Tunix: vanilla_v2 (paged attention) fails every Gemma 4 step on TPU v5e
+
+- **Project:** google/tunix main @ 9fab907, tokamax 0.0.18.dev20261116, pydantic 2.14.4, TPU v5e-1
+- **Repro:** `results/probe/p6_vanilla_v2_alone.py 0.9 12544` (run `p6_vanilla_v2_try1_tokamax_dtype`);
+  kernel-level: `repros/tokamax_rpa_out_dtype_cache_miss.py` (U9).
+- **Observed:** the first engine step raises `PydanticSerializationError: Unable to serialize
+  unknown type: <class 'ml_dtypes.bfloat16'>` from gemma4 `paged_block` ->
+  `tunix/models/paged_attention.py:293` -> `tokamax.ops.ragged_paged_attention`. Tunix passes
+  `out_dtype=out_dtype or queries.dtype`, a numpy dtype; Tokamax has no autotuned entry for
+  "TPU v5 lite" at these shapes, and its cache-miss path logs the key with
+  `_get_arg_spec_adapter(op).dump_json`, where `out_dtype` is typed `Any` (U9).
+- **Expected:** the native engine runs on a chip with no autotuning entry; a cache miss only logs.
+- **Fix (branch commit 854211ad, PR ready):** on TPU, pass `out_dtype=None` when it equals the query
+  dtype (Tokamax's default is the query dtype). Test:
+  `tests/models/paged_attention_test.py::PagedAttentionTpuDispatchTest` (CPU, mocks the Tokamax
+  op; 3 tests: all pass on the patched module, the two same-dtype tests fail on 9fab907).
+- **After the fix:** P6 runs past the first step and logs the expected "Autotuning cache miss"
+  warnings instead.
+
+## U9. Tokamax: an autotuning cache miss raises when `out_dtype` is a numpy dtype
+
+- **Project:** openxla/tokamax 0.0.18.dev20261116 (`tokamax/_src/ops/op.py:602`,
+  `batched_rpa/base.py:71` `out_dtype: Any = None`)
+- **Repro:** `repros/tokamax_rpa_out_dtype_cache_miss.py` on any TPU without a cached entry for
+  the shape; root cause on CPU: `pydantic.TypeAdapter(Any).dump_json(np.dtype("float32"))` raises
+  the same error (float32 too, not only bfloat16).
+- **Expected:** a cache miss only logs a warning.
+- **Proposed fix:** issue + PR: annotate `out_dtype` as `jax.typing.DTypeLike | None` in the
+  batched RPA op signatures (Tokamax's adapter already maps DTypeLike to a serializable type), or
+  catch serialization errors in the cache-miss log line.
 
 ## Not bugs (kept as notes)
 

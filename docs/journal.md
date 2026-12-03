@@ -257,3 +257,25 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   tok/s per busy second, 128 tok/s between 340 and 600 s (after compiles). vLLM 0.34 alone at 24
   requests: 737 tok/s (P3). HBM 10.3-12.5 GiB in use, peak 14.2 GiB (shared copy 8.8 + 24
   per-call caches); host available 13-15 GB. 382 tokens per call so far.
+
+### Legacy vanilla out; vanilla_v2 first (16:00-16:20 UTC)
+
+- User decision: the legacy `vanilla` engine is out of the study (not in the post or the table);
+  only `vanilla_v2` (Tunix's current native engine, tunix/experimental/generate) and vLLM are
+  compared. E3a = vanilla_v2, E3b = vLLM. E1v 8x8 was stopped at 784 s of rollout (252 calls,
+  88,612 tokens, 116 tok/s per busy second at 24 in flight); its logs stay as a superseded note.
+  queue_r3f (vLLM (e) retry, (e2), P5) was stopped before it started; vanilla_v2 goes first.
+- Fixes to make vanilla_v2 run go on a local Tunix branch, not monkeypatches: `../tunix-v5e`,
+  branch `v5e-fixes` off main @ 9fab9073, push disabled, patches exported to `patches/tunix/`,
+  installed on the runtime with `uv pip install --no-deps` (docs/upstream.md, "Tunix fix branch").
+- P6 (vanilla_v2 alone on a Tunix-built Gemma 4 E2B, no LoRA, hbm_utilization 0.9, max length
+  12,544) failed on the first engine step: `PydanticSerializationError` from Tokamax's autotuning
+  cache-miss log (no entry for "TPU v5 lite"; Tunix passes `out_dtype` as a numpy dtype and the
+  op types it `Any`). Fix 0001 (U8, Tokamax side U9): leave `out_dtype` None when it is the query
+  dtype. With it the engine runs; the LoRA variant failed the same way before the fix.
+- Fix 0002 (U6 as a Tunix change, replacing rl/split_step.py's monkeypatch): PeftTrainer jits
+  LoRA train and eval steps with the frozen base as input only. Whole tests/sft/peft_trainer_test.py
+  passes on CPU (91 tests, new test included).
+- P6 first numbers after fix 0001: concurrency 24, first call 446.8 s (compiles included), and
+  only 88 tokens generated in total (3.7 per request): outputs look truncated or wrong. Diagnosing
+  with sample texts at concurrency 2 before measuring throughput.

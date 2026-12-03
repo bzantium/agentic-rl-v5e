@@ -1,0 +1,81 @@
+From 854211ad25fd3f6b6bdcd5b5cc53df74295ac48b Mon Sep 17 00:00:00 2001
+From: bzantium <19511788+bzantium@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 01:05:15 +0900
+Subject: [PATCH 1/2] paged_attention: leave out_dtype to Tokamax when it is
+ the query dtype
+
+On TPU, `paged_attention` passed `out_dtype=queries.dtype` (a numpy dtype)
+to `tokamax.ops.ragged_paged_attention`. That op's `out_dtype` field is
+typed `Any`, so on an autotuning cache miss Tokamax's key logging
+(`_get_arg_spec_adapter(op).dump_json`) raises
+`PydanticSerializationError: Unable to serialize unknown type:
+<class 'ml_dtypes.bfloat16'>`. Every vanilla_v2 step on a device kind with
+no cached entry for the shape (seen on TPU v5e with Gemma 4 E2B) fails.
+
+Tokamax already defaults `out_dtype` to the query dtype, so pass None in
+that case. An explicit different dtype is still passed through.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01AXAxju2VA7Zq9Rhrahbstg
+---
+ tests/models/paged_attention_test.py | 27 +++++++++++++++++++++++++++
+ tunix/models/paged_attention.py      |  6 ++++++
+ 2 files changed, 33 insertions(+)
+
+diff --git a/tests/models/paged_attention_test.py b/tests/models/paged_attention_test.py
+index 9745aa36..ec56f406 100644
+--- a/tests/models/paged_attention_test.py
++++ b/tests/models/paged_attention_test.py
+@@ -525,5 +525,32 @@ class PagedAttentionShardingTest(parameterized.TestCase):
+       _run(batch, mesh, True)
+ 
+ 
++class PagedAttentionTpuDispatchTest(absltest.TestCase):
++
++  def _tpu_kwargs(self, **kwargs):
++    """Returns the kwargs `paged_attention` hands to the Tokamax TPU kernel."""
++    fake_ops = mock.MagicMock()
++    fake_ops.ragged_paged_attention.side_effect = (
++        lambda *args, **kw: (args[0], args[3]))
++    x = _inputs([4, 2], [40, 33], page_size=16, pages_per_seq=4)
++    with mock.patch.dict("sys.modules", {"tokamax": mock.MagicMock(
++        ops=fake_ops), "tokamax.ops": fake_ops}):
++      paged_attention.paged_attention(
++          **x, cache_name=_CACHE, mesh=_one_device_mesh(), backend="tpu",
++          **kwargs)
++    return fake_ops.ragged_paged_attention.call_args.kwargs
++
++  def test_default_out_dtype_is_left_to_tokamax(self):
++    # A numpy dtype here breaks Tokamax's autotuning-cache-miss logging.
++    self.assertIsNone(self._tpu_kwargs()["out_dtype"])
++
++  def test_out_dtype_equal_to_queries_is_left_to_tokamax(self):
++    self.assertIsNone(self._tpu_kwargs(out_dtype=jnp.bfloat16)["out_dtype"])
++
++  def test_other_out_dtype_is_passed(self):
++    self.assertEqual(
++        self._tpu_kwargs(out_dtype=jnp.float32)["out_dtype"], jnp.float32)
++
++
+ if __name__ == "__main__":
+   absltest.main()
+diff --git a/tunix/models/paged_attention.py b/tunix/models/paged_attention.py
+index 216fc445..1f0babe0 100644
+--- a/tunix/models/paged_attention.py
++++ b/tunix/models/paged_attention.py
+@@ -290,6 +290,12 @@ def _paged_attention(
+   if backend == "tpu":
+     from tokamax import ops as tokamax_ops
+ 
++    # Tokamax defaults `out_dtype` to the query dtype. Leave it None in that
++    # case: the op's `out_dtype` field is untyped, so on an autotuning cache
++    # miss (e.g. TPU v5e) logging the cache key fails to serialize a numpy
++    # dtype and raises `PydanticSerializationError`.
++    if out_dtype is None or jnp.dtype(out_dtype) == queries.dtype:
++      common["out_dtype"] = None
+     return tokamax_ops.ragged_paged_attention(
+         *args,
+         **common,
+-- 
+2.34.1
+
