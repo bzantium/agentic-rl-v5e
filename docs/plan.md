@@ -1,0 +1,13 @@
+# Experiment plan
+
+Recipe fixed at windmaple/planestrike-gemma4-rl@5d03937 with its pinned versions; every change from
+it is a flag or a patch in this repo, named in `_run`. One chip: Colab TPU v5e-1.
+
+| id | question (hypothesis) | serves | where | thread | setup | metric | repeats | est. h | status |
+|---|---|---|---|---|---|---|---:|---:|---|
+| E1 | H1, H2: which configurations reach a first training step, and what each change frees | "The recipe asks for 52 GiB", "Two copies of the same 8.66 GiB", running HBM chart | body | T1 | the recipe's train script at mesh (1,1), 1 board x 2 games, run to the first optimizer step, one process per rung: (a) as published (fp32 full FT), (b) LoRA r16 bf16 actor + vLLM, (c) + LoRA merged into vLLM weights at sync, (d) + PLE gathered on the host for the trainer, (e) + KV/concurrency settings for 12k-token games | peak HBM by component (weights, LoRA+Adam, KV pool, activations), first failure and its message | 1 (memory is deterministic; recheck the final rung twice) | 1.5 | open |
+| E2 | H3: where a step's time goes on one chip and what concurrency buys | "Minutes per step" | body | T2 | fitted config, 8 boards x 8 games (the recipe's batch), 3 steps each at max_concurrency 8, 16, 24 (KV permitting) | seconds per step split into rollout, log-probs, train, weight sync; generated tokens/s | 3 steps per setting | 1.5 | open |
+| E3 | H4: does the shrunk recipe still learn | "Does it still learn" | body | T3 | fitted config, the recipe's hyperparameters except LoRA (lr chosen in E4), 8x8 games per step, checkpoints every 5 steps for resume across sessions, as many of 100 steps as the cap allows | train win rate, game length, invalid and repeated strikes per step (as the recipe logs) | 1 run | 14 | open |
+| E4 | LoRA learning rate: the recipe's 2e-6 is for full fine-tuning | one sentence in "A full fine-tune becomes LoRA" | repo | T3 | 10 steps each at lr 2e-6 and 2e-5 (r16, alpha 32), 4x8 games per step | train reward and win rate slope; sampler IS ratio | 1 each | 2 | open |
+| E5 | baseline and end point on held-out boards | TL;DR numbers, "Does it still learn" | body | T3 | the recipe's eval boards (seed offset 10,000,000), 32 boards x 1 game, temperature 0.7, base model and the final LoRA | win rate, game length; recipe baseline 9.4% / 22.44 | 1 (32 games each) | 0.7 | open |
+| C1 | rollout/trainer mismatch after merging LoRA into bf16 vLLM weights | how-it-was-measured note | repo | T1 | log `sampler_is` ratios and per-token logp difference at steps 1, 10, final | mean and p99 abs logp diff | from E3 logs | 0 | open |

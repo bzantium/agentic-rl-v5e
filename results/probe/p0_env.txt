@@ -1,0 +1,18 @@
+# P0: Colab runtime vr-dff3 (Colab Pro, accelerator V5E1), checked 2026-12-03 09:37 UTC
+# (output of nproc, free -g, df -h, /etc/os-release, and jax.devices()[0].memory_stats() in the
+# system Python before any install)
+nproc: 24
+Mem total 47 GiB, swap 0
+/ and /content: overlay 226G (191G free); /dev/shm: 23G tmpfs
+Ubuntu 24.04.5 LTS, system Python 3.13.18
+system image: jax 0.11.2, libtpu 0.0.50, flax 0.11.2, torch_tpu 0.2.0, transformers 5.23.0
+jax.devices(): [TpuDevice(id=0, process_index=0, coords=(0,0,0), core_on_chip=0)]
+device_kind: TPU v5 lite
+memory_stats: bytes_limit 16909336064 (15.75 GiB), bytes_reservable_limit 16909336064
+pip index: vllm-tpu 0.29.0 .. 0.34.0 and tpu-inference 0.29.0 .. 0.34.0 available; google-tunix 0.1.8 on PyPI
+vllm-tpu 0.29.0 needs nixl==0.3.0, which has no cp313 wheel -> the recipe's versions need a Python 3.12 venv
+venv (results/probe/p0_install.sh): jax 0.11.0, jaxlib 0.11.0, libtpu 0.0.44, flax 0.12.8, google-tunix 0.1.8 (git 144717f),
+  vllm-tpu 0.29.0, tpu-inference 0.29.0, torch 2.10.0, torchax 0.0.13, qwix 0.1.10, transformers 5.12.1, optax 0.2.9; full list p0_freeze.txt
+install time: vllm-tpu 1m42s, tunix + flax a few seconds (cached wheels)
+disk: a fresh process reading the 9.6 GB checkpoint from /content read at 15-30 MB/s (/proc/<pid>/io read_bytes over 10 s windows);
+  first bf16 load 320.5 s (p2_bf16.log) vs 18.8 s from /dev/shm (p4 logs)

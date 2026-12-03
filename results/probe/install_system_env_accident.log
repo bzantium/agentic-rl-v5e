@@ -1,0 +1,103 @@
++ cd /content/rl
++ export UV_CACHE_DIR=/content/rl/.uvcache
++ UV_CACHE_DIR=/content/rl/.uvcache
++ uv venv -p 3.12 venv
+warning: The `--system` flag has no effect, `uv venv` always ignores virtual environments when finding a Python interpreter; did you mean `--no-managed-python`?
+Using CPython 3.12.16
+Creating virtual environment at: venv
+Activate with: source venv/bin/activate
++ . venv/bin/activate
+++ '[' -n x ']'
+++ '[' venv/bin/activate = /content/rl/install.sh ']'
+++ '[' false = true ']'
+++ deactivate nondestructive
+++ unset -f pydoc
+++ '[' -z '' ']'
+++ '[' -z '' ']'
+++ hash -r
+++ '[' -z '' ']'
+++ unset VIRTUAL_ENV
+++ unset VIRTUAL_ENV_PROMPT
+++ '[' '!' nondestructive = nondestructive ']'
+++ VIRTUAL_ENV=/content/rl/venv
+++ '[' linux-gnu = cygwin ']'
+++ '[' linux-gnu = msys ']'
+++ export VIRTUAL_ENV
+++ '[' false = true ']'
+++ _OLD_VIRTUAL_PATH=/opt/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/tools/node/bin:/tools/google-cloud-sdk/bin
+++ PATH=/content/rl/venv/bin:/opt/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/tools/node/bin:/tools/google-cloud-sdk/bin
+++ export PATH
+++ '[' x '!=' x ']'
++++ basename /content/rl/venv
+++ VIRTUAL_ENV_PROMPT=venv
+++ export VIRTUAL_ENV_PROMPT
+++ '[' -z '' ']'
+++ '[' -z '' ']'
+++ _OLD_VIRTUAL_PS1=
+++ PS1='(venv) '
+++ export PS1
+++ alias pydoc
+++ true
+++ hash -r
++ uv pip install vllm-tpu==0.29.0
++ tail -30
+Using Python 3.13.18 environment at: /usr
+error: No solution found when resolving dependencies
+  cause: Because nixl==0.3.0 has no wheels with a matching Python ABI tag (e.g., `cp313`) and vllm-tpu==0.29.0 depends on nixl==0.3.0, we can conclude that vllm-tpu==0.29.0 cannot be used.
+         And because you require vllm-tpu==0.29.0, we can conclude that your requirements are unsatisfiable.
+
+hint: You require CPython 3.13 (`cp313`), but we only found wheels for `nixl` (v0.3.0) with the following Python ABI tags: `cp39`, `cp310`, `cp311`, `cp312`
+
+real	0m0.568s
+user	0m0.463s
+sys	0m0.108s
++ uv pip install git+https://github.com/google/tunix@144717f073ebe5dfc28020e075f1b3ad9ab04db1 flax==0.12.8 tensorboardX
++ tail -30
+Uninstalled 7 packages in 392ms
+Installed 21 packages in 49ms
+ + clu==0.0.12
+ - flax==0.11.2
+ + flax==0.12.8
+ + google-metrax==0.2.4
+ + google-tunix==0.1.8 (from git+https://github.com/google/tunix@144717f073ebe5dfc28020e075f1b3ad9ab04db1)
+ + hf-transfer==0.1.9
+ + importlib-resources==7.1.0
+ - jax==0.11.2
+ + jax==0.11.0
+ - jaxlib==0.11.2
+ + jaxlib==0.11.0
+ + jaxtyping==0.3.11
+ - libtpu==0.0.50
+ + libtpu==0.0.44.1
+ + ml-collections==1.1.0
+ + omegaconf==2.4.0
+ + perfetto==0.59.1
+ + pylatexenc==2.11
+ + qwix==0.1.10
+ - safetensors==0.8.0
+ + safetensors==0.7.0
+ + sqlalchemy==2.1.9
+ + tensorboardx==2.6.5
+ - tokenizers==0.23.3
+ + tokenizers==0.22.2
+ - transformers==5.23.0
+ + transformers==5.12.1
+ + wadler-lindig==0.1.8
+
+real	0m22.847s
+user	0m22.073s
+sys	0m3.775s
++ uv pip list
++ grep -iE '^(jax|jaxlib|libtpu|flax|google-tunix|tunix|vllm|vllm-tpu|tpu-inference|torch|qwix|orbax-checkpoint|transformers|optax) '
+flax                      0.12.8
+google-tunix              0.1.8
+jax                       0.11.0
+jaxlib                    0.11.0
+libtpu                    0.0.44.1
+optax                     0.2.9
+orbax-checkpoint          0.12.8
+qwix                      0.1.10
+torch                     2.14.1+cpu
+transformers              5.12.1
++ echo INSTALL_DONE
+INSTALL_DONE

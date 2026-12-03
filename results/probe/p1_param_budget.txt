@@ -1,0 +1,14 @@
+component                                params  bf16 GiB
+per-layer embeddings (PLE)        2,348,810,240      4.38
+decoder layers + norms            1,895,986,467      3.53
+token embedding                     402,653,184      0.75
+audio tower                         307,184,384      0.57
+vision tower                        168,544,704      0.31
+total                             5,123,178,979      9.54
+
+text-only params: 4,647,449,891
+recipe actor fp32 (text only): 17.31 GiB; + Adam m,v fp32: 51.94 GiB total
+vLLM bf16 copy (text only): 8.66 GiB
+one v5e chip HBM: 16909336064 B = 15.75 GiB (results/probe/p0_env.txt)
+
+sample keys: ['model.language_model.embed_tokens_per_layer.weight', 'model.language_model.layers.0.per_layer_input_gate.weight', 'model.language_model.layers.0.per_layer_projection.weight', 'model.language_model.layers.0.post_per_layer_input_norm.weight']
