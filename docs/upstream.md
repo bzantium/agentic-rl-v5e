@@ -75,7 +75,8 @@ where, the workaround here, whether it still reproduces upstream, and a proposed
 ## U6. Tunix: the PEFT/RL train step copies the whole frozen base every step (module not donated)
 
 - **Project:** google/tunix @ 144717f and main @ 9fab907, flax 0.12.8 and 0.12.10
-- **Repro:** `results/probe/p4b_step_memory.py 2048 fwd fwd_donate grad grad_donate` (one v5e chip,
+- **Repro:** `repros/tunix_peft_train_step_copies_model.py` (CPU, minimal); on the chip
+  `results/probe/p4b_step_memory.py 2048 fwd fwd_donate grad grad_donate` (one v5e chip,
   Gemma 4 E2B bf16 + LoRA r16); results in results/probe/p4b_c2048.log (pinned) and the latest-stack
   log under results/raw/latest_probes/.
 - **Observed:** `nnx.jit` over the module returns every module variable as an output, so without
@@ -89,7 +90,12 @@ where, the workaround here, whether it still reproduces upstream, and a proposed
 - **Expected:** a LoRA step over a frozen base needs about the base plus activations, not twice
   the base.
 - **Workaround here:** `--donate_model 1` in rl/train_v5e.py adds "model" to the donated names.
-- **Latest:** still reproduces on Tunix main @ 9fab907 with flax 0.12.10 (2026-12-03).
+- **Latest:** confirmed at runtime on Tunix main @ 9fab907 with flax 0.12.10 (2026-12-03):
+  `repros/tunix_peft_train_step_copies_model.py` (CPU, `PeftTrainer` itself, toy LoRA model with
+  a 64 MiB frozen weight): as built by Tunix, the compiled step outputs 64.3 MiB with 0 MiB
+  aliased (a fresh copy of the frozen weight every step); with the module donated, 64.3 MiB
+  aliased. On the chip (P4b, Gemma 4 E2B, 2,048 tokens) the same difference is 18.66 GB of
+  temporaries vs 3.25 GiB.
 - **Proposed fix:** PR: donate the model in the train step (and the eval step), or jit over split
   (trainable, frozen) states so frozen leaves are inputs only. Possibly also a flax issue: `nnx.jit`
   could skip outputting variables that the function did not change.
