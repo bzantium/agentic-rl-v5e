@@ -6,7 +6,7 @@ RUN=$1; PAT=$2; MAX=${3:-60}
 for i in $(seq 1 $((MAX*2))); do
   out=$(curl -sf -H "X-Colab-Runtime-Proxy-Token: $COLAB_TOKEN" "$COLAB_URL/files/content/rl/runs/$RUN/stdout.log")
   if [ $? -ne 0 ]; then echo "fetch failed (token expired or runtime gone?)"; exit 2; fi
-  if echo "$out" | grep -qE "$PAT|^exit "; then
+  if echo "$out" | grep -v "\"event\": \"config\"" | grep -qE "$PAT|^exit "; then
     echo "$out" | grep -E '^EVENT|^exit |Traceback|Error' | grep -v vllm._C | cut -c1-400 | tail -25
     exit 0
   fi
