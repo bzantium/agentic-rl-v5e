@@ -73,6 +73,8 @@ arg_parser.add_argument("--v2_hbm_utilization", type=float, default=0.9,
                         help="vanilla_v2: fraction of HBM for weights + KV pool, like vLLM's.")
 arg_parser.add_argument("--v2_max_num_seqs", type=int, default=64)
 arg_parser.add_argument("--v2_max_batched_tokens", type=int, default=2048)
+arg_parser.add_argument("--v2_num_scheduler_steps", type=int, default=1,
+                        help="vanilla_v2: decode forward passes per engine step (fewer host round trips).")
 arg_parser.add_argument("--donate_model", type=int, default=0,
                         help="1: donate the model to Tunix's jitted train step, so the frozen base is "
                              "aliased instead of copied (P4b: nnx.jit over the module needs ~18 GB).")
@@ -324,6 +326,7 @@ rollout_config = base_rollout.RolloutConfig(
     rollout_vanilla_v2_hbm_utilization=args.v2_hbm_utilization,
     rollout_vanilla_v2_max_num_seqs=args.v2_max_num_seqs,
     rollout_vanilla_v2_max_num_batched_tokens=args.v2_max_batched_tokens,
+    rollout_vanilla_v2_num_scheduler_steps=args.v2_num_scheduler_steps,
     rollout_vllm_max_num_batched_tokens=args.vllm_max_batched_tokens,
     rollout_vllm_kwargs={
         "kv_cache_metrics": True,

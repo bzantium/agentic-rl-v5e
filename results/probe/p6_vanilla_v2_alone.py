@@ -4,7 +4,7 @@ batching + paged KV) serving Gemma 4 E2B alone on one v5e chip, built directly o
 decode tok/s are comparable (EOS ignored, as P3 does). With `lora`, the model gets the run's LoRA (r16) and the engine runs
 the forward with LoRA applied (no merge).
 usage: python p6_vanilla_v2_alone.py <hbm_utilization> <max_model_len> [lora]
-env: MAX_NUM_SEQS (64), MAX_BATCHED (2048), CONC (1,8,16,24,64), TEMP (0.7)"""
+env: MAX_NUM_SEQS (64), MAX_BATCHED (2048), CONC (1,8,16,24,64), TEMP (0.7), NSTEPS (1: forward passes per engine step)"""
 import json, os, sys, time
 import jax, jax.numpy as jnp, huggingface_hub, transformers
 from flax import nnx
@@ -15,7 +15,8 @@ from tunix.experimental.rollout import vanilla_rollout as v2
 GiB = 2**30
 util, max_len = float(sys.argv[1]), int(sys.argv[2]); lora = "lora" in sys.argv[3:]
 out = {"engine": "vanilla_v2", "hbm_utilization": util, "max_model_len": max_len, "lora": lora,
-       "max_num_seqs": int(os.environ.get("MAX_NUM_SEQS", 64)), "max_batched": int(os.environ.get("MAX_BATCHED", 2048))}
+       "max_num_seqs": int(os.environ.get("MAX_NUM_SEQS", 64)), "max_batched": int(os.environ.get("MAX_BATCHED", 2048)),
+       "num_scheduler_steps": int(os.environ.get("NSTEPS", 1))}
 mid = "google/gemma-4-E2B-it"
 mesh = jax.make_mesh((1, 1), ("fsdp", "tp"), axis_types=(jax.sharding.AxisType.Auto,) * 2)
 cfg = model_lib.ModelConfig.gemma4_e2b()
@@ -43,7 +44,8 @@ rc = base_rollout.RolloutConfig(
     max_prompt_length=512, max_tokens_to_generate=2048, kv_cache_size=max_len, temperature=float(os.environ.get("TEMP", 0.7)), top_p=1.0, top_k=0,
     return_logprobs=True, eos_tokens=[],
     rollout_vanilla_v2_hbm_utilization=util, rollout_vanilla_v2_max_num_seqs=out["max_num_seqs"],
-    rollout_vanilla_v2_max_num_batched_tokens=out["max_batched"])
+    rollout_vanilla_v2_max_num_batched_tokens=out["max_batched"],
+    rollout_vanilla_v2_num_scheduler_steps=out["num_scheduler_steps"])
 t = time.time()
 with mesh:
   ro = v2.VanillaRollout(model, engine_tok, rc, mesh, max_len)
