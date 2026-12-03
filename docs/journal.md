@@ -493,3 +493,7 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   (replaces r3r; host tier and PLE on hold until occupancy hits 100 % or preemptions appear):
   `spd_v2_c64_b2048`, `_b4096`, `_b8192`, 2 steps each with kv_stats; step 1 runs with every
   shape compiled in-process, so it is the measurement. Then the PLE bench and the vLLM retry.
+- `spd_v2_c32_s4` (c32, splits 4: 2 games per micro-step instead of 1): steps 1398 / 410 s; step 1
+  = rollout 277 s + training 133 s (8 groups x 16.7 s) against splits 8's 278 + 128 (8 x 16.0 s).
+  Fits (HBM peak 14.20 GiB) but gains nothing: the tokens per group are the same, and the
+  per-micro-step overhead is not where training time goes. Splits 8 stays.
