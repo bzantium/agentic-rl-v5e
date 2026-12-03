@@ -442,7 +442,7 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
 - `spd_v2_c64` (64 games in flight, 5 GiB KV, prefix cache flushed per optimizer step): worse.
   After the warm-up (~400 s at the first call), 1,200-2,600 tok/s for a minute, then 200-300 tok/s
   with 50-64 calls in flight, 25-50 tok/s near the end with 16-30 in flight; one turn (~100 tokens)
-  took ~30 s. 5 GiB holds 291k tokens (18,204 pages of 16); 64 game histories don't fit, so the
+  took ~30 s. [Unverified guess, see the correction below the c32 entries:] 5 GiB holds 291k tokens (18,204 pages of 16); 64 game histories don't fit, so the
   prefix cache cannot keep them and each turn re-prefills its whole game through a 2,048-token
   prefill budget. Also 4 new compiles (64-sequence buckets) during the rollout. Killed at the end
   of step 0's rollout (21:43) to save the time; profile in results/raw/spd_v2_c64. Queue r3q
@@ -485,3 +485,11 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   is not the limit. So on+flush keeps nearly all the cache's value: with on-policy steps the
   flush runs after the step's rollout is done, when no game is in flight, so it only drops the
   shared system-prompt pages carried over from the previous step.
+- Correction to the `spd_v2_c64` note ("64 game histories don't fit"): that was a guess, the run
+  had no KV counters. `spd_v2_c32_nopfx` measured the pool at 34-36 % peak with zero
+  preemptions at 32 in flight, so 64 should reach ~70 %, not overflow. Other candidates for the
+  c64 slowdown: compiles of new 64-sequence shapes landing mid-rollout, and the 2,048-token
+  per-step budget shared by 64 sequences (long-history prefills queue behind it). Queue r3s
+  (replaces r3r; host tier and PLE on hold until occupancy hits 100 % or preemptions appear):
+  `spd_v2_c64_b2048`, `_b4096`, `_b8192`, 2 steps each with kv_stats; step 1 runs with every
+  shape compiled in-process, so it is the measurement. Then the PLE bench and the vLLM retry.
