@@ -476,3 +476,11 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   flight on average, tail with < 8 in flight 27 s) + training 128 s; step 2 = 269 + 128 s. Against
   `e1a_v2_8x8_e` (24 in flight, no flush): 459 / 416 s, rollout ~300 s. About 8 % per warm step,
   all from the rollout. HBM peak 14.20 GiB. Training (8 x 16 s) is now a third of the step.
+- `spd_v2_c32_nopfx` (same as c32, prefix cache off): steps 1692 / 919 s. Step 1 rollout 790 s
+  (383k generated tokens, 484 tok/s) against 278 s with the cache on and flushed per optimizer
+  step: 2.8x the rollout, 2.3x the step. Without the cache every turn re-prefills the whole game
+  so far: the scheduler prefilled 7.74M tokens in step 1 for 383k generated (20 prefill tokens
+  per generated one), and tok/s falls within the step from ~1,760 to ~280 as games get longer.
+  KV occupancy peaked at 34-36 % of the 5 GiB pool, zero preemptions: at 32 in flight the pool
+  is not the limit. So the 0003 flush (on+flush) keeps nearly all the cache's value; the flush
+  only costs one re-prefill per in-flight game per optimizer step (8 per step at splits 8).
