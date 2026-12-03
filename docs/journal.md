@@ -392,10 +392,14 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   match), or shorter groups. Stopped here to report (about 2 h of Tunix changes so far).
 - Coordinator (19:46): go with sequence-level micro-batches, exact, recipe's 8x8 unchanged, then
   the 8x8 step on vanilla_v2 and on vLLM (e2) for a measured full-step time each.
-- Tunix fix 0006 (U12, 920db041): `train_micro_batch_splits` slices each group into equal slices
+- Tunix fix 0006 (U12, cb98c27e): `train_micro_batch_splits` slices each group into equal slices
   of games and scales gradient accumulation. No normalizer has to be passed in: Tunix's GRPO loss
   already returns an unreduced sum and a denominator, the trainer divides the summed gradients by
   the summed denominators, and every aggregation mode's denominator is additive over sequences.
   CPU test (34 cases, grads allclose against the whole-group step) passes on the runtime.
   Trainer flag `--train_micro_batch_splits`; E1A 8x8 with 8 one-game micro-steps
   (`e1a_v2_8x8_d`) started 19:52.
+- 0006 regression check on the runtime (CPU, each file in its own process): agentic_rl_learner_test
+  14 passed (two mocked configs gained the new field), agentic_grpo_learner_test 44 passed,
+  rl_learner_test 13 passed, rl_cluster_test 53 passed and the same 2 known failures as before.
+  Queue r3m (vLLM (e2) d2d at 8x8 with the same splits) waits behind r3l.

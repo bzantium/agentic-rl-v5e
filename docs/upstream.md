@@ -21,7 +21,7 @@ Nothing pushed or filed.
 | 0003 rl_cluster: share a LoRA actor's weights with a colocated vanilla_v2 rollout | 9e3f7ccd | U10 | PR ready |
 | 0004 gemma4 vLLM mapping: match whole path elements, not substrings | e2fe6f11 | U1 | PR ready |
 | 0005 vanilla_v2: optional fixed KV cache size per device | 3ab5fd3d | U11 | PR ready |
-| 0006 agentic RL: train micro-batches smaller than one group | 920db041 | U12 | CPU test passes; chip check pending |
+| 0006 agentic RL: train micro-batches smaller than one group | cb98c27e | U12 | CPU test passes; chip check pending |
 
 ## U1. Tunix: Gemma 4 vLLM mapping splits LoRA tensors as if they were the fused kv weight
 
@@ -221,7 +221,7 @@ Nothing pushed or filed.
   31.07 GiB of HLO temporaries on a 16 GiB v5e (run `e1a_v2_8x8_c`), and no setting goes lower.
 - **Expected:** micro-steps of a few sequences with gradient accumulation, giving the same update
   as the whole group.
-- **Fix (branch commit 920db041):** `RLTrainingConfig.train_micro_batch_splits` (default 1) splits
+- **Fix (branch commit cb98c27e):** `RLTrainingConfig.train_micro_batch_splits` (default 1) splits
   every micro-batch into that many equal slices of sequences and multiplies
   `gradient_accumulation_steps` by the same factor. It is exact: `grpo_loss_fn` returns the loss as
   an unreduced sum plus a denominator, `PeftTrainer` accumulates the gradients of the sums and

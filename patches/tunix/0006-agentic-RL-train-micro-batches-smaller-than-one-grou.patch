@@ -1,4 +1,4 @@
-From 920db04160acaee4c3e93c7dfdbdb2cbd38999e1 Mon Sep 17 00:00:00 2001
+From cb98c27eba23753dd1e29af35c838339a2e4c392 Mon Sep 17 00:00:00 2001
 From: bzantium <19511788+bzantium@users.noreply.github.com>
 Date: Fri, 4 Dec 2026 04:53:09 +0900
 Subject: [PATCH 6/6] agentic RL: train micro-batches smaller than one group
@@ -35,13 +35,34 @@ negative control shows a mean of per-slice normalized gradients differs.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01AXAxju2VA7Zq9Rhrahbstg
 ---
+ tests/rl/agentic/agentic_rl_learner_test.py |   2 +
  tests/rl/agentic/micro_batch_splits_test.py | 224 ++++++++++++++++++++
  tunix/common/configs.py                     |  23 +-
  tunix/rl/agentic/agentic_rl_learner.py      |  73 +++++--
  tunix/rl/rl_learner.py                      |   5 +
- 4 files changed, 306 insertions(+), 19 deletions(-)
+ 5 files changed, 308 insertions(+), 19 deletions(-)
  create mode 100644 tests/rl/agentic/micro_batch_splits_test.py
 
+diff --git a/tests/rl/agentic/agentic_rl_learner_test.py b/tests/rl/agentic/agentic_rl_learner_test.py
+index ae355f48..8374fee3 100644
+--- a/tests/rl/agentic/agentic_rl_learner_test.py
++++ b/tests/rl/agentic/agentic_rl_learner_test.py
+@@ -170,6 +170,7 @@ class AgenticRLLearnerTest(parameterized.TestCase):
+       training_config.train_micro_batch_size = 1
+       training_config.mini_batch_size = None
+       training_config.max_seq_tokens_per_device = None
++      training_config.train_micro_batch_splits = 1
+       rl_engine.cluster_config.training_config = training_config
+       rl_engine.cluster_config.rollout_config = base_rollout.RolloutConfig(
+           max_tokens_to_generate=10, return_logprobs=True
+@@ -211,6 +212,7 @@ class AgenticRLLearnerTest(parameterized.TestCase):
+       training_config.max_seq_tokens_per_device = 16  # Enable packing
+       training_config.max_segments_per_packed_row = None
+       training_config.max_steps = 100
++      training_config.train_micro_batch_splits = 1
+       rl_engine.cluster_config.training_config = training_config
+       rl_engine.cluster_config.rollout_config = base_rollout.RolloutConfig(
+           max_tokens_to_generate=10, return_logprobs=True
 diff --git a/tests/rl/agentic/micro_batch_splits_test.py b/tests/rl/agentic/micro_batch_splits_test.py
 new file mode 100644
 index 00000000..af3db6ec
