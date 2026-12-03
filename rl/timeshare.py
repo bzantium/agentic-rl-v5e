@@ -180,5 +180,16 @@ def install(rl_engine, learner, mode, events, games_per_step, mesh, lora_alpha=3
   env_lib.GameLogger.listeners.append(ts.on_game)
   rl_engine.update_actor = ts.update_actor
   rl_engine.sync_weights = ts.sync_weights
+  try:  # one-time record of vLLM's weight tree (paths, shapes, dtypes, memory kinds) for rung (f)
+    import json, os
+    leaves = []
+    for path, v in nnx.to_flat_state(ts._vllm_state()):
+      x = v.value if hasattr(v, "value") else v
+      leaves.append(["/".join(map(str, path)), list(x.shape), str(x.dtype), str(getattr(x.sharding, "memory_kind", None)),
+                     str(getattr(x.sharding, "spec", None))])
+    with open(os.path.join(os.path.dirname(events.path), "vllm_state_tree.json"), "w") as f:
+      json.dump(leaves, f)
+  except Exception as e:  # pylint: disable=broad-except
+    events.log("vllm_tree_dump_failed", error=str(e)[:300])
   events.log("timeshare_installed", vllm_weights_GiB=round(_nbytes(ts._vllm_state()) / 2**30, 2))
   return ts

@@ -3,6 +3,6 @@
 # tool modules come from its checkout (windmaple/planestrike-gemma4-rl@5d03937) in /content/rl/recipe.
 RUN=$1; shift
 mkdir -p "$RUN"
-cd /content/rl/v5e && HF_HUB_CACHE=/dev/shm/hf HF_HUB_OFFLINE=1 PYTHONPATH=/content/rl/v5e:/content/rl/recipe \
+cd /content/rl/v5e && NUM_PRECOMPILE_WORKERS=${NUM_PRECOMPILE_WORKERS:-16} HF_HUB_CACHE=/dev/shm/hf HF_HUB_OFFLINE=1 PYTHONPATH=/content/rl/v5e:/content/rl/recipe \
   timeout ${T:-3600} /content/rl/venv/bin/python train_v5e.py --run_dir "$RUN" "$@" > "$RUN/stdout.log" 2>&1
 echo "exit $?" >> "$RUN/stdout.log"

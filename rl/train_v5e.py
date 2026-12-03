@@ -381,6 +381,13 @@ if args.timeshare != "none":
   # The actor's frozen base waits in host RAM while vLLM loads and rolls out (rl/timeshare.py).
   import timeshare
   nnx.update(actor, timeshare._move(nnx.state(actor, timeshare.FROZEN), "pinned_host"))
+  # VllmRollout.__init__ syncs the whole actor state into vLLM (load_checkpoint). With LoRA the
+  # Gemma 4 mapping breaks on it: preprocess_src_state matches "attn.kv_einsum.w" as a substring,
+  # so kv_einsum.w_lora_b (16, 2, 1, 256) is split like the kv weight -> ShapeMismatchError
+  # "Cannot shrink dimension 1 for layers.0.attn.k_einsum.w: 2 -> 1". vLLM has already loaded the
+  # same checkpoint and LoRA B starts at zero, so the initial sync is skipped.
+  from tunix.generate import vllm_sampler as _vs
+  _vs.VllmSampler.load_checkpoint = lambda self, w: events.log("vllm_initial_sync_skipped")
   events.log("actor_base_to_host")
 events.log("before_rl_engine")
 rl_engine = rl_engine_lib.RLEngine(
