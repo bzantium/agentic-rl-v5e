@@ -47,3 +47,16 @@ start (vLLM warm-up) costs 6.5-10 min.
 
 Gate A: no unit cap (Colab as long as it allows). E3 aims for the full 100 steps (about 12-16 h);
 E1f and E6 add about 4 h. Units are journaled at the assumed rate.
+
+## Engine comparison table (E1 rungs (e), (e2), (f), E1v; user request, round 3)
+
+One row per rung, filled from its events.jsonl, hostguard.log and stdout:
+
+| rung | KV capacity allocated (tokens) and how sized | concurrency | rollout tok/s at it | HBM weights / KV / other (GiB) | host RSS trainer / EngineCore (GB) | switch s per step | full step s |
+|---|---|---|---|---|---|---|---|
+
+The post separates the KV pool (a sizing choice: vLLM's pool from `gpu_memory_utilization`, buying
+concurrency; vanilla's per-call cache of batch x `kv_cache_size`) from fixed overhead (vLLM's
+process, its warm-up compile workers and load path in host RAM, compile time at start).
+Startup (P5): cold vs warm persistent compile cache, the shape set cut to what the run uses, 16 vs
+4 compile workers (time against host RAM low point).

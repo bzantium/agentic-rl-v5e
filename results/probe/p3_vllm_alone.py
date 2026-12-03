@@ -1,17 +1,21 @@
 """P3: vLLM (tpu-inference, JAX backend) serving Gemma 4 E2B alone on one v5e chip.
 Reports HBM after load, the KV cache capacity vLLM reports, and decode throughput at a few
 concurrency levels with prompts of ~436 tokens and up to 2048 new tokens (one recipe turn cap).
-usage: python p3_vllm_alone.py <hbm_utilization> <max_model_len>"""
+usage: python p3_vllm_alone.py <hbm_utilization> <max_model_len>
+env: MAX_NUM_SEQS (64), MAX_BATCHED (8192), INIT_ONLY=1 (stop after engine start, for P5)"""
 import json, os, sys, time
 os.environ.setdefault("TPU_BACKEND_TYPE", "jax")
 util = float(sys.argv[1]); max_len = int(sys.argv[2])
 from vllm import LLM, SamplingParams
 import jax
 GiB = 2**30
-out = {"hbm_utilization": util, "max_model_len": max_len}
+out = {"hbm_utilization": util, "max_model_len": max_len, "max_num_seqs": int(os.environ.get("MAX_NUM_SEQS", 64)),
+       "max_batched": int(os.environ.get("MAX_BATCHED", 8192)), "workers": os.environ.get("NUM_PRECOMPILE_WORKERS"),
+       "cache": os.environ.get("VLLM_XLA_CACHE_PATH")}
 t = time.time()
 llm = LLM(model="google/gemma-4-E2B-it", max_model_len=max_len, gpu_memory_utilization=util,
-          dtype="bfloat16", enable_prefix_caching=True, max_num_seqs=64, max_num_batched_tokens=8192,
+          dtype="bfloat16", enable_prefix_caching=True, max_num_seqs=int(os.environ.get("MAX_NUM_SEQS", 64)),
+          max_num_batched_tokens=int(os.environ.get("MAX_BATCHED", 8192)),
           hf_overrides={"final_logit_softcapping": 30.0, "text_config": {"final_logit_softcapping": 30.0},
                         "architectures": ["Gemma4ForCausalLM"]})
 out["init_s"] = round(time.time() - t, 1)
@@ -25,6 +29,8 @@ try:
     out["kv_tokens"] = (cc.num_gpu_blocks or 0) * cc.block_size
 except Exception as e:
     out["kv_err"] = str(e)[:200]
+if os.environ.get("INIT_ONLY"):
+    print("RESULT", json.dumps(out), flush=True); os._exit(0)
 tok = llm.get_tokenizer()
 msgs = [{"role": "user", "content": "You are playing Plane Strike on a 6x6 board (A1..F6). " * 12 + "Think, then name one cell to strike."}]
 prompt = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
