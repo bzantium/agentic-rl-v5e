@@ -390,3 +390,12 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   one chip with any engine (the vLLM runs stopped earlier). Getting past it needs micro-steps
   smaller than a group (a Tunix change: slice by sequences and scale gradient accumulation to
   match), or shorter groups. Stopped here to report (about 2 h of Tunix changes so far).
+- Coordinator (19:46): go with sequence-level micro-batches, exact, recipe's 8x8 unchanged, then
+  the 8x8 step on vanilla_v2 and on vLLM (e2) for a measured full-step time each.
+- Tunix fix 0006 (U12, 920db041): `train_micro_batch_splits` slices each group into equal slices
+  of games and scales gradient accumulation. No normalizer has to be passed in: Tunix's GRPO loss
+  already returns an unreduced sum and a denominator, the trainer divides the summed gradients by
+  the summed denominators, and every aggregation mode's denominator is additive over sequences.
+  CPU test (34 cases, grads allclose against the whole-group step) passes on the runtime.
+  Trainer flag `--train_micro_batch_splits`; E1A 8x8 with 8 one-game micro-steps
+  (`e1a_v2_8x8_d`) started 19:52.

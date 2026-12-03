@@ -21,6 +21,7 @@ Nothing pushed or filed.
 | 0003 rl_cluster: share a LoRA actor's weights with a colocated vanilla_v2 rollout | 9e3f7ccd | U10 | PR ready |
 | 0004 gemma4 vLLM mapping: match whole path elements, not substrings | e2fe6f11 | U1 | PR ready |
 | 0005 vanilla_v2: optional fixed KV cache size per device | 3ab5fd3d | U11 | PR ready |
+| 0006 agentic RL: train micro-batches smaller than one group | 920db041 | U12 | CPU test passes; chip check pending |
 
 ## U1. Tunix: Gemma 4 vLLM mapping splits LoRA tensors as if they were the fused kv weight
 
@@ -209,6 +210,36 @@ Nothing pushed or filed.
   step shapes in its first 10 min and wrote one new cache file, against 13 compiles in the run
   before it.
 
+## U12. Tunix: agentic RL cannot train on micro-batches smaller than one group
+
+- **Project:** google/tunix main @ 9fab907
+- **Observed:** `AgenticRLLearner._train_impl` slices each train micro-batch into micro-steps of
+  `train_micro_batch_size * num_generations` sequences
+  (tunix/rl/agentic/agentic_rl_learner.py:1253-1272), and `train_micro_batch_size` counts prompt
+  groups, so one micro-step always holds at least a whole group. With Gemma 4 E2B, LoRA r16 and
+  the Plane Strike recipe's groups of 8 games of up to 12,544 tokens, the train step needs
+  31.07 GiB of HLO temporaries on a 16 GiB v5e (run `e1a_v2_8x8_c`), and no setting goes lower.
+- **Expected:** micro-steps of a few sequences with gradient accumulation, giving the same update
+  as the whole group.
+- **Fix (branch commit 920db041):** `RLTrainingConfig.train_micro_batch_splits` (default 1) splits
+  every micro-batch into that many equal slices of sequences and multiplies
+  `gradient_accumulation_steps` by the same factor. It is exact: `grpo_loss_fn` returns the loss as
+  an unreduced sum plus a denominator, `PeftTrainer` accumulates the gradients of the sums and
+  divides by the summed denominators (`GradientAccumulator`), and every `loss_agg_mode`'s
+  denominator is a sum over sequences or tokens (valid tokens, non-empty sequences, rows), so the
+  slices' denominators add up to the group's. Computing the normalizer before splitting is not
+  needed, and would be wrong when sampler-agreement filtering masks sequences inside the loss.
+  The slicing moves into `split_train_example()`; `RLLearner` (non-agentic) and sub-batch
+  checkpointing raise if splits > 1.
+- **Test:** `tests/rl/agentic/micro_batch_splits_test.py` (CPU, 34 tests): one SGD step on a group
+  of 8 sequences of mixed lengths with off-policy old logps, as one micro-step and as 2, 4 and 8
+  accumulated slices, for `grpo` and `gspo-token` and all five `loss_agg_mode`s; parameter updates
+  allclose (rtol 1e-5). A negative control shows that a mean of per-slice normalized gradients
+  differs from the group gradient, and config tests check the accumulation factor and the
+  validation.
+- **Status:** CPU test passes; chip check (the recipe's 8x8 step with `--train_micro_batch_splits 8`)
+  running.
+
 ## Not bugs (kept as notes)
 
 - **Tunix removed `exact_token_continuity`** (866ae419, 2026-11-09): intentional. Tunix PR #3254
@@ -219,12 +250,6 @@ Nothing pushed or filed.
   the vllm-tpu 0.34.0 install; dropped.
 
 ## Candidates (not confirmed as upstream bugs yet)
-
-- **Tunix agentic RL cannot micro-batch below one group:** the train micro-step is
-  `train_micro_batch_size * num_generations` sequences (agentic_rl_learner.py:1253-1272), so with
-  `num_generations=8` the smallest step holds 8 full games. On a v5e-1 with 8 x 12,544-token games
-  the train step needs 31.07 GiB of temporaries (run `e1a_v2_8x8_c`). A sequence-level micro-batch
-  (with gradient accumulation scaled to match) would let one chip train the recipe's groups.
 
 - **Tunix PEFT eval step is not micro-batched:** in RL, `update_actor` runs the actor trainer's eval
   loss over each eval example as one batch (a whole group of `num_generations` games), while

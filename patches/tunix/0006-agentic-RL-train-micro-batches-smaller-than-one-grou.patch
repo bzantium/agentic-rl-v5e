@@ -1,0 +1,444 @@
+From 920db04160acaee4c3e93c7dfdbdb2cbd38999e1 Mon Sep 17 00:00:00 2001
+From: bzantium <19511788+bzantium@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 04:53:09 +0900
+Subject: [PATCH 6/6] agentic RL: train micro-batches smaller than one group
+
+The agentic learner slices each train micro-batch into micro-steps of
+`train_micro_batch_size * num_generations` sequences, so the smallest
+micro-step is one whole group. With Gemma 4 E2B, groups of 8 games of up to
+12,544 tokens need 31 GiB of HLO temporaries in the train step, twice what a
+16 GiB v5e chip has, and there was no way to go smaller.
+
+RLTrainingConfig.train_micro_batch_splits (default 1, unchanged behavior)
+splits every micro-batch into that many equal slices of sequences, one train
+step each, and multiplies gradient_accumulation_steps by the same factor, so
+the optimizer still steps once per mini-batch.
+
+The step is exact, not an approximation of the full-group step: the policy
+loss returns its unreduced sum and its denominator separately, the trainer
+accumulates the gradients of the unreduced sums and divides by the summed
+denominators, and the denominator of every loss_agg_mode the GRPO loss uses
+is a sum over the sequences or tokens it sees (valid tokens, non-empty
+sequences, or rows). Summed over the slices it is the full group's
+denominator, including sequences that sampler-agreement filtering masks
+inside the loss, which a normalizer computed before splitting would miss.
+
+The slicing moves into split_train_example(). The non-agentic RLLearner
+and sub-batch checkpointing raise if splits > 1.
+
+Test: tests/rl/agentic/micro_batch_splits_test.py trains one SGD step on a
+group of 8 sequences of mixed lengths with off-policy old logps, as one
+micro-step and as 2, 4 and 8 accumulated slices, for grpo and gspo-token and
+all five loss_agg_modes, and checks the parameter updates are allclose; a
+negative control shows a mean of per-slice normalized gradients differs.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01AXAxju2VA7Zq9Rhrahbstg
+---
+ tests/rl/agentic/micro_batch_splits_test.py | 224 ++++++++++++++++++++
+ tunix/common/configs.py                     |  23 +-
+ tunix/rl/agentic/agentic_rl_learner.py      |  73 +++++--
+ tunix/rl/rl_learner.py                      |   5 +
+ 4 files changed, 306 insertions(+), 19 deletions(-)
+ create mode 100644 tests/rl/agentic/micro_batch_splits_test.py
+
+diff --git a/tests/rl/agentic/micro_batch_splits_test.py b/tests/rl/agentic/micro_batch_splits_test.py
+new file mode 100644
+index 00000000..af3db6ec
+--- /dev/null
++++ b/tests/rl/agentic/micro_batch_splits_test.py
+@@ -0,0 +1,224 @@
++# Copyright 2025 Google LLC
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#     http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++
++"""Sequence-level train micro-batches (`train_micro_batch_splits`).
++
++One optimizer step on a whole group must equal the same step taken as
++`splits` accumulated micro-steps over slices of the group's sequences.
++"""
++
++import types
++
++from absl.testing import absltest
++from absl.testing import parameterized
++from flax import nnx
++import jax
++import jax.numpy as jnp
++import numpy as np
++import optax
++from tunix.rl import algo_core
++from tunix.rl import common
++from tunix.rl import rl_cluster as rl_engine_lib
++from tunix.rl.agentic import agentic_rl_learner
++from tunix.sft import peft_trainer
++
++
++class _Toy(nnx.Module):
++
++  def __init__(self, *, vocab, dim, rngs):
++    self.emb = nnx.Embed(vocab, dim, rngs=rngs)
++    self.attn = nnx.MultiHeadAttention(
++        num_heads=2,
++        in_features=dim,
++        qkv_features=dim,
++        use_bias=False,
++        decode=False,
++        rngs=rngs,
++    )
++    self.head = nnx.Linear(dim, vocab, rngs=rngs)
++
++  def __call__(
++      self, x, segment_ids=None, positions=None, cache=None,
++      attention_mask=None,
++  ):
++    h = self.emb(x)
++    h = self.attn(h) + h
++    return self.head(h), cache
++
++
++def _algo_config(loss_algo, loss_agg_mode):
++  return types.SimpleNamespace(
++      beta=0.0,
++      epsilon=0.2,
++      epsilon_high=0.28,
++      epsilon_c=None,
++      loss_algo=loss_algo,
++      loss_agg_mode=loss_agg_mode,
++      temperature=1.0,
++      kl_loss_mode="low_var_kl",
++      kl_clamp_value=None,
++      force_compute_kl=False,
++      sampler_is=None,
++      sampler_is_threshold=2.0,
++      sampler_rs=None,
++      sampler_rs_min=None,
++      sampler_rs_max=None,
++      seq_logprob_error_threshold=None,
++      use_rollout_logps=False,
++      score_centering=False,
++  )
++
++
++def _group(num_seqs=8, prompt_len=3, completion_len=6, seed=0):
++  """A group of sequences with different completion lengths."""
++  rng = np.random.default_rng(seed)
++  lengths = rng.integers(1, completion_len + 1, size=num_seqs)
++  lengths[0] = completion_len
++  mask = (np.arange(completion_len)[None, :] < lengths[:, None]).astype(
++      np.float32
++  )
++  completion_ids = rng.integers(1, 16, size=(num_seqs, completion_len))
++  return common.TrainExample(
++      prompt_ids=jnp.asarray(
++          rng.integers(1, 16, size=(num_seqs, prompt_len)), jnp.int32
++      ),
++      prompt_mask=jnp.ones((num_seqs, prompt_len), jnp.int32),
++      completion_ids=jnp.asarray(completion_ids * mask, jnp.int32),
++      completion_mask=jnp.asarray(mask),
++      advantages=jnp.asarray(rng.normal(size=num_seqs), jnp.float32),
++      ref_per_token_logps=None,
++      # Off-policy old logps so the PPO ratio and clipping are not trivial.
++      old_per_token_logps=jnp.asarray(
++          rng.normal(-2.8, 0.3, size=(num_seqs, completion_len)), jnp.float32
++      ),
++  )
++
++
++def _train_once(examples, grad_acc_steps, algo_config):
++  model = _Toy(vocab=16, dim=8, rngs=nnx.Rngs(0))
++  trainer = peft_trainer.PeftTrainer(
++      model,
++      optax.sgd(1.0),
++      peft_trainer.TrainingConfig(
++          eval_every_n_steps=1000,
++          max_steps=1,
++          gradient_accumulation_steps=grad_acc_steps,
++      ),
++  )
++  trainer.with_loss_fn(
++      lambda model, train_example: algo_core.grpo_loss_fn(
++          model, train_example, algo_config, pad_id=0, eos_id=-1
++      ),
++      has_aux=True,
++  )
++  trainer.with_gen_model_input_fn(lambda x: {"train_example": x})
++  before = jax.tree.map(np.asarray, nnx.state(model, nnx.Param))
++  trainer.train(examples)
++  after = jax.tree.map(np.asarray, nnx.state(model, nnx.Param))
++  # SGD with learning rate 1: the update is minus the applied gradient.
++  return jax.tree.map(lambda b, a: b - a, before, after)
++
++
++class MicroBatchSplitsTest(parameterized.TestCase):
++
++  @parameterized.product(
++      loss_algo=("grpo", "gspo-token"),
++      loss_agg_mode=(
++          "sequence-mean-token-mean",
++          "token-mean",
++          "seq-mean-token-sum",
++          "sequence-mean-token-scale",
++          "sequence-mean-token-sum-norm",
++      ),
++      splits=(2, 4, 8),
++  )
++  def test_split_step_equals_full_group_step(
++      self, loss_algo, loss_agg_mode, splits
++  ):
++    algo_config = _algo_config(loss_algo, loss_agg_mode)
++    group = _group()
++    chunks = agentic_rl_learner.split_train_example(group, 8 // splits)
++    self.assertLen(chunks, splits)
++
++    full = _train_once([group], 1, algo_config)
++    split = _train_once(chunks, splits, algo_config)
++
++    jax.tree.map(
++        lambda f, s: np.testing.assert_allclose(s, f, rtol=1e-5, atol=1e-6),
++        full,
++        split,
++    )
++    self.assertGreater(
++        max(float(np.abs(x).max()) for x in jax.tree.leaves(full)), 1e-4
++    )
++
++  def test_mean_of_chunk_means_would_differ(self):
++    # Negative control: averaging each slice's own normalized gradient (what a
++    # plain mean over micro-steps does) is not the full-group gradient when the
++    # slices hold different numbers of tokens, so the test above can fail.
++    algo_config = _algo_config("gspo-token", "token-mean")
++    group = _group()
++    chunks = agentic_rl_learner.split_train_example(group, 4)
++    model = _Toy(vocab=16, dim=8, rngs=nnx.Rngs(0))
++
++    def grad_of(example):
++      def f(m):
++        out = algo_core.grpo_loss_fn(m, example, algo_config, 0, -1)
++        return out.primary_loss.compute()
++
++      return nnx.grad(f)(model)
++
++    full = grad_of(group)
++    mean_of_means = jax.tree.map(
++        lambda a, b: (a + b) / 2, grad_of(chunks[0]), grad_of(chunks[1])
++    )
++    diffs = jax.tree.leaves(
++        jax.tree.map(lambda a, b: float(jnp.abs(a - b).max()), full,
++                     mean_of_means)
++    )
++    self.assertGreater(max(diffs), 1e-4)
++
++  def test_split_keeps_non_sequence_leaves(self):
++    group = _group(num_seqs=4)
++    chunks = agentic_rl_learner.split_train_example(group, 2)
++    self.assertLen(chunks, 2)
++    self.assertEqual(chunks[0].completion_ids.shape, (2, 6))
++    np.testing.assert_array_equal(
++        np.concatenate([c.advantages for c in chunks]), group.advantages
++    )
++    self.assertIs(
++        agentic_rl_learner.split_train_example(group, 4)[0], group
++    )
++
++  def test_config_scales_gradient_accumulation(self):
++    config = rl_engine_lib.RLTrainingConfig(
++        eval_every_n_steps=1,
++        actor_optimizer=optax.sgd(1.0),
++        mini_batch_size=8,
++        train_micro_batch_size=1,
++        train_micro_batch_splits=4,
++    )
++    self.assertEqual(config.gradient_accumulation_steps, 32)
++
++  def test_config_splits_need_micro_batch_size(self):
++    with self.assertRaisesRegex(ValueError, "train_micro_batch_splits"):
++      rl_engine_lib.RLTrainingConfig(
++          eval_every_n_steps=1,
++          actor_optimizer=optax.sgd(1.0),
++          train_micro_batch_splits=2,
++      )
++
++
++if __name__ == "__main__":
++  absltest.main()
+diff --git a/tunix/common/configs.py b/tunix/common/configs.py
+index 2a01d2c8..d40e73d4 100644
+--- a/tunix/common/configs.py
++++ b/tunix/common/configs.py
+@@ -602,6 +602,18 @@ class RLTrainingConfig(TrainingConfig):
+   rollout_micro_batch_size: int | None = None
+   compute_logps_micro_batch_size: int | None = None
+   compute_logps_chunk_size: int = 0
++  # Splits each train micro-batch (`train_micro_batch_size` prompt groups of
++  # `num_generations` sequences each) into this many equal slices of
++  # sequences, one train step per slice, and multiplies
++  # `gradient_accumulation_steps` to match. Peak HBM then scales with
++  # `train_micro_batch_size * num_generations / train_micro_batch_splits`
++  # sequences instead of whole groups. The update is exact, not an
++  # approximation: the trainer accumulates gradients of each slice's
++  # unreduced loss sum and divides by the sum of the slices' loss denominators
++  # (`GradientAccumulator`), and every loss aggregation mode's denominator is a
++  # sum over sequences or tokens. Agentic RL only; requires
++  # `train_micro_batch_size` and no sequence packing.
++  train_micro_batch_splits: int = 1
+   rl_profiler_config: Optional[RLProfileConfig] = None
+ 
+   def __post_init__(self):
+@@ -626,9 +638,18 @@ class RLTrainingConfig(TrainingConfig):
+         "rollout_micro_batch_size",
+         "compute_logps_micro_batch_size",
+         "max_segments_per_packed_row",
++        "train_micro_batch_splits",
+     ]:
+       _is_positive_integer(getattr(self, name, None), name)
+ 
++    if self.train_micro_batch_splits > 1 and (
++        self.train_micro_batch_size is None or self.sequence_packing_enabled
++    ):
++      raise ValueError(
++          "train_micro_batch_splits > 1 needs train_micro_batch_size and no"
++          " sequence packing."
++      )
++
+     if self.gradient_accumulation_steps is not None:
+       raise ValueError(
+           "For RL training, gradient_accumulation_steps should be None. It is "
+@@ -653,7 +674,7 @@ class RLTrainingConfig(TrainingConfig):
+       )
+       self.gradient_accumulation_steps = (
+           self.mini_batch_size // self.train_micro_batch_size
+-      )
++      ) * self.train_micro_batch_splits
+ 
+ 
+ @dataclasses.dataclass(kw_only=True, frozen=True)
+diff --git a/tunix/rl/agentic/agentic_rl_learner.py b/tunix/rl/agentic/agentic_rl_learner.py
+index 09ea59b5..1367ea01 100644
+--- a/tunix/rl/agentic/agentic_rl_learner.py
++++ b/tunix/rl/agentic/agentic_rl_learner.py
+@@ -125,6 +125,35 @@ class AgenticRLConfig(algo_config_lib.AlgorithmConfig):
+ TConfig = TypeVar("TConfig", bound=AgenticRLConfig)
+ 
+ 
++def split_train_example(example: Any, seqs_per_chunk: int) -> list[Any]:
++  """Slices a train example along its sequence axis into chunks.
++
++  Every array leaf whose leading dimension is the number of sequences is
++  sliced; other leaves (scalars, static metadata) are kept as they are.
++
++  Args:
++    example: A (merged) train example with sequences on axis 0.
++    seqs_per_chunk: Sequences per chunk.
++
++  Returns:
++    The chunks in order, or `[example]` if it is not larger than one chunk.
++  """
++  n_total = example.completion_ids.shape[0]
++  if n_total <= seqs_per_chunk:
++    return [example]
++  return [
++      jax.tree_util.tree_map(
++          lambda x: (
++              x[i : i + seqs_per_chunk]
++              if hasattr(x, "shape") and x.shape and x.shape[0] == n_total
++              else x
++          ),
++          example,
++      )
++      for i in range(0, n_total, seqs_per_chunk)
++  ]
++
++
+ class AgenticRLLearner(abc.ABC, Generic[TConfig]):
+   """Base class for Agentic RL Learners using asynchronous rollouts."""
+ 
+@@ -994,6 +1023,22 @@ class AgenticRLLearner(abc.ABC, Generic[TConfig]):
+       grad_acc_steps = self._training_config.get_with_default(
+           "gradient_accumulation_steps", 1
+       )
++    self._train_micro_batch_splits = getattr(
++        self._training_config, "train_micro_batch_splits", 1
++    )
++    if self._train_micro_batch_splits > 1:
++      if self.algo_config.sub_batch_checkpointing:
++        raise ValueError(
++            "train_micro_batch_splits > 1 is not supported with"
++            " sub_batch_checkpointing."
++        )
++      rl_utils.check_divisibility(
++          self._train_micro_batch_splits,
++          (train_micro_batch_size or mini_batch_size)
++          * self.algo_config.num_generations,
++          f"{self._train_micro_batch_splits=}",
++          "train_micro_batch_size * num_generations",
++      )
+     # Prompt groups dequeued per consumer step (`mini_batch_size` when packed).
+     iterator_batch_size = train_micro_batch_size or mini_batch_size
+     # Rollout micro batch size has to be 1 since we only process individual
+@@ -1252,26 +1297,18 @@ class AgenticRLLearner(abc.ABC, Generic[TConfig]):
+       )
+       if not is_packed:
+         assert train_micro_batch_size is not None
++        # With `train_micro_batch_splits` > 1 a micro-step holds a slice of
++        # the sequences of its groups; `gradient_accumulation_steps` is scaled
++        # by the same factor (RLTrainingConfig), so the optimizer still steps
++        # once per mini-batch with the exact full-batch gradient.
+         seqs_per_chunk = (
+-            train_micro_batch_size * self.algo_config.num_generations
++            train_micro_batch_size
++            * self.algo_config.num_generations
++            // self._train_micro_batch_splits
++        )
++        chunked_train_micro_batch = split_train_example(
++            merged_train_micro_batch, seqs_per_chunk
+         )
+-        n_total = merged_train_micro_batch.completion_ids.shape[0]
+-        if n_total > seqs_per_chunk:
+-          chunked_train_micro_batch = [
+-              jax.tree_util.tree_map(
+-                  lambda x: (
+-                      x[i : i + seqs_per_chunk]
+-                      if hasattr(x, "shape")
+-                      and x.shape
+-                      and x.shape[0] == n_total
+-                      else x
+-                  ),
+-                  merged_train_micro_batch,
+-              )
+-              for i in range(0, n_total, seqs_per_chunk)
+-          ]
+-        else:
+-          chunked_train_micro_batch = [merged_train_micro_batch]
+       else:
+         chunked_train_micro_batch = [merged_train_micro_batch]
+ 
+diff --git a/tunix/rl/rl_learner.py b/tunix/rl/rl_learner.py
+index 58d94c96..16cb2a96 100644
+--- a/tunix/rl/rl_learner.py
++++ b/tunix/rl/rl_learner.py
+@@ -573,6 +573,11 @@ class RLLearner(abc.ABC, Generic[TConfig]):
+     first_item = next(full_batch_iterator)
+     full_batch_size = len(first_item["prompts"])  # pyrefly: ignore[bad-argument-type]
+     full_batch_iterator = itertools.chain([first_item], full_batch_iterator)
++    if getattr(self._training_config, "train_micro_batch_splits", 1) > 1:
++      raise NotImplementedError(
++          "train_micro_batch_splits > 1 is only supported by the agentic RL"
++          " learner."
++      )
+     # Initialize batch sizes.
+     mini_batch_size = self._training_config.mini_batch_size or full_batch_size
+     if self._packing_enabled:
+-- 
+2.34.1
+

@@ -53,6 +53,10 @@ arg_parser.add_argument("--max_concurrency", type=int, default=24)
 arg_parser.add_argument("--vllm_max_num_seqs", type=int, default=64)
 arg_parser.add_argument("--vllm_max_batched_tokens", type=int, default=8192)
 arg_parser.add_argument("--train_micro_batch_size", type=int, default=1)
+arg_parser.add_argument("--train_micro_batch_splits", type=int, default=1,
+                        help="Tunix patch 0006: split each micro-batch (train_micro_batch_size groups of "
+                             "num_generations games) into this many slices of games, one train step each, "
+                             "with gradient accumulation scaled to match (exact full-group gradient).")
 arg_parser.add_argument("--compute_logps_chunk_size", type=int, default=1024)
 arg_parser.add_argument("--eval_every", type=int, default=10,
                         help="Steps between in-training evals; 0 turns them off (no eval set is passed, so "
@@ -378,6 +382,8 @@ cluster_config = rl_engine_lib.ClusterConfig(
         max_steps=args.num_steps,
         mini_batch_size=args.batch_size,
         train_micro_batch_size=args.train_micro_batch_size,
+        **({"train_micro_batch_splits": args.train_micro_batch_splits}
+           if args.train_micro_batch_splits > 1 else {}),
         compute_logps_micro_batch_size=args.train_micro_batch_size,
         metrics_logging_options=metrics_logging_options,
         checkpoint_root_directory=CKPT_DIR,

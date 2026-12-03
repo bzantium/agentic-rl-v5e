@@ -1,7 +1,7 @@
 From 854211ad25fd3f6b6bdcd5b5cc53df74295ac48b Mon Sep 17 00:00:00 2001
 From: bzantium <19511788+bzantium@users.noreply.github.com>
 Date: Fri, 4 Dec 2026 01:05:15 +0900
-Subject: [PATCH 1/5] paged_attention: leave out_dtype to Tokamax when it is
+Subject: [PATCH 1/6] paged_attention: leave out_dtype to Tokamax when it is
  the query dtype
 
 On TPU, `paged_attention` passed `out_dtype=queries.dtype` (a numpy dtype)
