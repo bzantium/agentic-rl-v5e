@@ -64,3 +64,12 @@ concurrency; vanilla's per-call cache of batch x `kv_cache_size`) from fixed ove
 process, its warm-up compile workers and load path in host RAM, compile time at start).
 Startup (P5): cold vs warm persistent compile cache, the shape set cut to what the run uses, 16 vs
 4 compile workers (time against host RAM low point).
+
+## E3 stopping rule (user, 2026-12-03; fixed before E3 starts, not tuned after seeing curves)
+
+- Minimum 30 steps. After that, stop when the 10-step moving average of training win rate has
+  risen less than 2 points over the last 15 steps, or when it reaches 90%. Hard cap 100 steps.
+- The second engine's run (of E3a/E3b) goes to the same step count as the first one's stop, so the
+  curves compare at equal steps, unless it meets the rule earlier with a clear gap.
+- E5 (held-out, 128 games) runs on the final checkpoint of each.
+- In the post, the comparison with the published curve is at the steps reached.
