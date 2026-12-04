@@ -954,3 +954,16 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   keepalive-rl). On the runtime at 12:05: E3a' PID 481865 (resumed from ckpt 63) and
   e5_A_then_queues.sh PID 484182 waiting; 23 GiB available. Local rules from now on: no local
   model runs, no extra parallel downloads, at most one headless Chrome, light analysis only.
+- HANDOFF NOTE 4 (12:12, planned WSL shutdown for the sparse-disk conversion, gap 10-20 min).
+  Last keepalive calls: get_runtime 12:11 UTC (token stored with settok.sh, expires 13:11),
+  execute_code 12:11 UTC in session runtimes/agrl-v5e-a7/sessions/keepalive-rl (mine; use new
+  executionIds). Next ones due by 12:16 (get_runtime) and 12:21 (execute_code).
+  On the runtime: E3a' PID 481865 (--resume 1 from ckpt 63, --stop_rule 0) has finished the rerun
+  of step 63 (games.jsonl 4096 lines = 64 steps x 64 games) at ~12:10; ~280 s per step, so step
+  70 ~12:43, 80 ~13:30, 90 ~14:17, step 100 ~15:05 UTC. Note: the step counter after the resume
+  is at 63-64 now, not 65. e5_A_then_queues.sh PID 484182 waits for E3a' to exit, then E5
+  (e5_base, e5_final), then A (e3ap_lrA from ckpt_keep 60, lr 1e-4 const, to 80), then the probe
+  and bench queues. Host available 17-23 GiB.
+  Local: colab_pull.sh 90, ckpt_pull.sh 300 and memwatch.sh were started by main (they die with
+  WSL; main restarts them). Mirror games.jsonl tail lags by a few minutes; gate.py on a partial
+  last step shows n<64. Next reports to main: step 70, then every 10 steps (.cache/status.sh 10).
