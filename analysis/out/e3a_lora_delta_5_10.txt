@@ -1,0 +1,7 @@
+~/project/agentic-rl-v5e/.cache/xprof_venv/lib/python3.15/site-packages/orbax/checkpoint/_src/serialization/jax_array_handlers.py:1488: UserWarning: Sharding info not provided when restoring. Populating sharding info from sharding file. Please note restoration time will be slightly increased due to reading from file. Note also that this option is unsafe when restoring on a different topology than the checkpoint was saved with.
+  warnings.warn(
+380 arrays; 190 lora_a, 190 lora_b; example ['layers/0/attn/attn_vec_einsum/w_lora_b/value', 'layers/0/attn/kv_einsum/w_lora_b/value']
+step 5: ||B|| 2.8892e-02  ||A|| 7.7994e+01
+step 10: ||B|| 4.1924e-02  ||A|| 7.7994e+01
+||B_10 - B_5|| 1.8762e-02  ||A_10 - A_5|| 1.6289e-03
+lora_b arrays with any nonzero entry at step 5: 190/190

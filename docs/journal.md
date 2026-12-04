@@ -1160,3 +1160,25 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   ms/token in the busiest band: M1 17.8 (seqs 64, page 16), R1b 13.6, R2 11.1 (both seqs 32, at 28-39
   calls in flight), and R3 13.5 (40-55 calls in flight). At the same band and seqs, page 128 against
   page 16 is 11.1 against 13.6 ms/token. M1 not parsed, per the coordinator.
+
+## Round D1: draft (2026-12-05, owner decision: no more runs, compute units used up)
+
+- docs/inventory.md written before outlining: every result with file, run tag, measure and n, and
+  the planned items with no data (R4, M3, M2 x4, M4, R1b trace, O2, O3, A, E1f, E4, C1, held-out
+  curve, per-probe HBM by component, the lost E1 (b)/(c0) logs). None of them is in the post.
+- Main run, E5 and probe data copied from the local mirrors into results/raw (e3ap_v2 is the
+  canonical 100-step record: a7 steps 0-89 + b1 steps 90-99; gen_calls gzipped).
+  analysis/post_numbers.py recomputes every post number into docs/results.md (AUTO:post);
+  analysis/post_figs.py draws memory, curve and heldout from results/raw and results/probe;
+  analysis/cover.py draws three cover candidates (ruler, chips, board). New outputs in
+  analysis/out: e3ap_stability.txt, e3ap_phase_times.txt, e3a_lora_delta_5_10.txt (recomputed
+  from the local E3a checkpoints: ||A10 - A5|| 1.6289e-03, ||A|| 77.994), probe_calls.md.
+- Claims not traceable to a repo file were cut from the draft: the E1 (b)/(c0) vLLM failures
+  (logs lost with vr-dff3), the rollout/train split of a step (only in the E3a journal entry,
+  stdout and tensorboard not in raw), "boards repeat" (they don't: 800 distinct training boards).
+- Caveat carried into the post's measurement note: pq_r1b (page 16) ran with the tcmalloc
+  decommit variables and pq_r2 (page 128) without them.
+- Brief: promise and draft structure updated to the owner's framing (2026-12-05).
+- Draft on blog branch post-agentic-rl-v5e, _posts/2026-12-09-agentic-rl-v5e.md (date chosen after
+  the scheduled 12-07 post; the user decides). Review round D1 running (facts, blind reader, craft,
+  scope).

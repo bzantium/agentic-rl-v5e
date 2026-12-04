@@ -8,12 +8,14 @@
   (bzantium).
 - **Reader:** ML engineers who know GRPO and LoRA and have used JAX or vLLM, and who want to try
   agentic RL without an 8-chip TPU host. They have seen the Google post, not its code.
-- **Promise:** The agentic GRPO recipe Google ran on eight v6e chips runs end to end on one 16 GB
-  v5e chip: <N> changes make it fit, 100 steps of training take <h> hours, and it learns: on 128
-  held-out games the step-100 adapter goes from <a>% (base) to <b>%. Then Tunix's own engine is
-  made <x>% faster per step, fix by fix, without changing the results. The training curve is shown
-  next to the published one as context (<y> at step 100 against <y_pub>), with the gap and its main
-  causes stated, not chased. (approved 2026-12-04; reframed 2026-12-04 14:20 UTC, owner) <!-- FINAL -->
+- **Promise:** (owner, 2026-12-05, no more runs) The agentic GRPO recipe Google ran on eight v6e
+  chips runs end to end on one 16 GB v5e chip and learns: four changes make it fit (LoRA on a frozen
+  bf16 base, the frozen base kept out of the train step's outputs, one weight copy shared by trainer
+  and rollout engine, an fp32 optimizer for the adapter), 100 steps take about 5 min each, the
+  training win rate goes 23.0% -> 83.0%, and on 128 held-out games the base model wins 28.1% and the
+  step-100 adapter 91.4%. Engine work only where measured (KV page 16 -> 128 at equal load, decode
+  windows' TPU busy share). The published curve is one context line. Anything without data
+  (docs/inventory.md) is left out. (Was, 2026-12-04: plus a fix-by-fix engine speed-up and E3a-opt.)
 - **Main question:** What has to give for an 8-chip agentic GRPO recipe to run end to end on one
   16 GB v5e chip, does what is left still learn over 100 steps (held-out base vs adapter; the published curve as context), and how much
   faster can Tunix's own engine be made on that chip without changing the results?
@@ -129,6 +131,10 @@
   models; turn-level credit assignment; Gemma 4 E4B; comparing against GPUs; tuning the recipe's
   reward or prompts; vLLM-TorchTPU.
 - **Companion repo:** `agentic-rl-v5e` (approved at Gate A; private on GitHub as bzantium/agentic-rl-v5e).
+- **Draft structure (2026-12-05):** opening + TL;DR; A game, a recipe and 52 GiB; LoRA, and a copy
+  of the model nobody asked for; One set of weights for training and for playing; The adapter that
+  did not move; From 23% to 83% in 100 steps (curve + E5); Five minutes a step; How it was measured;
+  What carries over. Style: optimization journey (walls) ending in the payoff. About 2,100 words.
 - **Published:** not yet; **Announced:** not yet
 
 ## Gate A
