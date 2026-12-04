@@ -685,3 +685,11 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   boards. The short chip probe is the run's first steps: the model stays bf16, so the rollout's
   dtypes are unchanged and the only new chip-side quantity is the optimizer state; early check
   after 3 steps: clipfrac > 0 and ||dA|| clearly non-zero, else report before continuing.
+- E3a' first try (04:44-05:06, kept as runs/e3ap_v2_crash1): rollout of step 0 finished (64
+  games), then the first train step failed: "Attempt to donate the same buffer twice in Execute()
+  (flattened argument 2048 ... first use: 2047)". The wrapper's two logging scalars were created
+  from one `jnp.zeros(())` array, and the train step donates the optimizer state. CPU had not caught
+  it (no donation in the test). Fix: each leaf its own buffer (`jnp.array(..., copy=True)` for the
+  fp32 copy, two separate zeros); the test now checks that all optimizer-state buffers are
+  distinct and runs a donating jit over them; passes. HBM peak before the crash 14.38 GiB (+0.18
+  GiB against E3a, the fp32 copy and moments). E3a' restarted 05:08 (same flags, fresh dir).

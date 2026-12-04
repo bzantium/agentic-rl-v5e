@@ -111,6 +111,15 @@ def main():
       print(f"fp32_master_test: fp32 master, 20 steps: master A moved up to {mv:.2e} "
             f"(~lr x steps), bf16 A moved {moved:.2e}, model == round(master), forward bf16")
 
+  # 2b: every optimizer-state leaf is a distinct buffer (the train step donates the state)
+  t = make_trainer(tempfile.mkdtemp(), True)
+  ptrs = [x.unsafe_buffer_pointer() for x in jax.tree.leaves(nnx.state(t.optimizer))
+          if isinstance(x, jax.Array)]
+  assert len(ptrs) == len(set(ptrs)), (len(ptrs), len(set(ptrs)))
+  donate = jax.jit(lambda s: jax.tree.map(lambda x: x + 0, s), donate_argnums=0)
+  donate(jax.tree.map(lambda x: x, jax.tree.leaves(nnx.state(t.optimizer))))
+  print(f"fp32_master_test: {len(ptrs)} optimizer-state buffers, all distinct; donation ok")
+
   # 3 + 4: save at step 3, restore, compare state and the next step
   d = tempfile.mkdtemp()
   t = make_trainer(d, True)

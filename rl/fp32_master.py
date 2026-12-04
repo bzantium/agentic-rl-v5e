@@ -40,9 +40,11 @@ def update_norms(optimizer):
 def with_fp32_master(tx: optax.GradientTransformation) -> optax.GradientTransformation:
 
   def init(params):
-    master = jax.tree.map(lambda p: jnp.asarray(p, jnp.float32), params)
-    zero = jnp.zeros((), jnp.float32)
-    return (master, tx.init(master), {"lora_a_update_norm": zero, "lora_b_update_norm": zero})
+    # Every leaf must be its own buffer: the train step donates the optimizer state, and a buffer
+    # shared by two leaves is "donated twice" (the first chip run crashed on two shared zeros).
+    master = jax.tree.map(lambda p: jnp.array(p, jnp.float32, copy=True), params)
+    return (master, tx.init(master), {"lora_a_update_norm": jnp.zeros((), jnp.float32),
+                                      "lora_b_update_norm": jnp.zeros((), jnp.float32)})
 
   def update(updates, state, params=None):
     if params is None:
