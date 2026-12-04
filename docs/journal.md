@@ -625,3 +625,11 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
 - P5 cold16 (02:35-02:46): vLLM 0.34 alone, hbm 0.9, max length 12,544, 16 compile workers, empty
   cache: init 635.2 s, 20,084 KV blocks, lowest host MemAvailable 30.1 GiB. warm16 running.
 - The runtime is still up at 02:53 (uptime 12 h 12 min), past the expected 12 h reclaim.
+- P5 warm16 (02:47-02:55): same cache as cold16, new process: init 459.6 s against 635.2 s cold.
+  The persistent compile cache cuts vLLM's start by 176 s (28%); 460 s remain (model load, KV
+  allocation and the shapes it does not cache). Lowest MemAvailable 29.0 GiB.
+- p4b split_run (02:55-03:00, results/raw/p4b_split_run/): the LoRA r16 train step (split jit,
+  frozen base an input only) on one 512+C sequence, warm: C=2,048 0.295 s, 6,144 0.926 s, 12,032
+  1.998 s (about 0.16 ms per token, near-linear); peak HBM 9.47 GiB at every length, temporaries
+  3.24 / 3.91 / 4.81 GiB; compile 46-49 s per length. So E3a's ~130 s training phase is mostly
+  the token count, not compile or HBM.

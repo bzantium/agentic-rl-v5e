@@ -1,2 +1,4 @@
 MINAVAIL cold16 30081 MiB
 cold16 RESULT {"hbm_utilization": 0.9, "max_model_len": 12544, "max_num_seqs": 64, "max_batched": 8192, "workers": "16", "cache": "/content/rl/.xla_cache/full", "init_s": 635.2, "hbm_in_use_GiB": "n/a (RuntimeError)", "num_kv_blocks": 20084, "block_size": 16, "kv_tokens": 321344}
+MINAVAIL warm16 29009 MiB
+warm16 RESULT {"hbm_utilization": 0.9, "max_model_len": 12544, "max_num_seqs": 64, "max_batched": 8192, "workers": "16", "cache": "/content/rl/.xla_cache/full", "init_s": 459.6, "hbm_in_use_GiB": "n/a (RuntimeError)", "num_kv_blocks": 20084, "block_size": 16, "kv_tokens": 321344}
