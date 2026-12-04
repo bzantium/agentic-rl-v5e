@@ -830,3 +830,11 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   <mirror>/e3ap_v2/games.jsonl` (win/invalid/repeats per step) and `lora_update_norms` / entropy from
   events.jsonl; after E3a' ends run the probe queue M1, R1-R4 (entry "Post-E3a' probe queue"; new
   flag --v2_page_size); scripts/e3al_start.sh is unused (gate passed).
+- Takeover (09:10, third agent). Keepalive continued (get_runtime 09:07:38, execute_code 09:07:48
+  in session s-aa8b2614). Step 30: win 67.2 %, MA10 57.7 %, stop rule false (MA10 15 steps ago
+  31.4 %). The runtime's train_v5e.py lacked --v2_page_size (Tunix's RolloutConfig has
+  rollout_vanilla_v2_kv_cache_page_size); the current trainer is staged as probe/train_v5e_pg.py
+  and copied in only after E3a' exits. scripts/post_e3ap_probes.sh (started 09:10, nohup) waits for
+  E3a' to exit, installs 0009 + the trainer, then runs M1, R1, R2, R3 (page = faster of R1/R2),
+  R4 as pq_* run dirs (T=3600 each); `touch runs/POST_E3AP_HOLD` stops it before the next probe.
+  M2/M3/M4 bench scripts do not exist yet.
