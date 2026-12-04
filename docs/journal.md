@@ -818,3 +818,4 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   vs MA(0-9) 23.0 %. Invalid strikes per game 0.00-0.33 (recipe smoothed ~0.15 at step 20), repeats
   0.08-0.47. On track with or ahead of the recipe (smoothed ~0.27-0.39 at steps 10-20). E3a'
   continues unchanged; option A (e3al_start.sh) not used. Step times steps 10-19: 327-466 s.
+  Final MA(10-19) with step 19 complete: 40.2 %. Step 20: win 60.9 %, invalid 0.02.
