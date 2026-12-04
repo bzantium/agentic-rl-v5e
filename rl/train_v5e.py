@@ -104,6 +104,11 @@ arg_parser.add_argument("--timeshare", default="none", choices=["none", "naive",
                         help="Trainer and vLLM take turns on the chip (rl/timeshare.py).")
 arg_parser.add_argument("--vllm_random_init", type=int, default=0,
                         help="1 = the recipe's dummy-weight init; on this host (47 GB RAM) it was OOM-killed.")
+arg_parser.add_argument("--resume", type=int, default=0,
+                        help="1: continue from the latest checkpoint in --ckpt_dir (LoRA + optimizer). "
+                        "The global step comes from the checkpoint's metadata, or, for a checkpoint "
+                        "saved without it, from its step number (one optimizer update per global "
+                        "step here). Tunix then skips that many board-seed batches.")
 arg_parser.add_argument("--stop_rule", type=int, default=0,
                         help="1: the E3 stopping rule (docs/plan.md); --num_steps is the cap.")
 arg_parser.add_argument("--stop_after_steps", type=int, default=0, help="Exit after this many global steps (probes).")
@@ -514,7 +519,20 @@ learner = PlaneStrikeGRPOLearner(
     chat_parser=chat_parser,
     metric_fns=[metric_fn],
 )
-if rl_engine.global_steps > 0:
+ckpt_step = rl_engine.actor_trainer.checkpoint_manager.latest_step()
+if ckpt_step is not None and not args.resume:
+  raise SystemExit(f"{CKPT_DIR} has a checkpoint (step {ckpt_step}); pass --resume 1 or use a new run_dir.")
+if args.resume and ckpt_step is not None:
+  train_steps = rl_engine.actor_trainer.train_steps
+  if rl_engine.global_steps == 0 and train_steps > 0:
+    # Saved without custom metadata (a final or forced save): one update per global step here.
+    rl_engine.global_steps = train_steps
+  events.step = rl_engine.global_steps
+  events.log("resume", ckpt_step=int(ckpt_step), train_steps=int(train_steps),
+             global_steps=int(rl_engine.global_steps))
+if rl_engine.global_steps > 0 and args.rollout_engine == "vanilla_v2":
+  pass  # shared weights: the rollout runs the restored actor arrays already
+elif rl_engine.global_steps > 0:
   rl_engine.rollout.update_params(
       nnx.state(rl_engine.actor_trainer.model, nnx.Param), (nnx.Param,))
   absl_logging.info("Synced restored step-%d actor weights to vLLM.", rl_engine.global_steps)

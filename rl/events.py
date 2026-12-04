@@ -223,7 +223,11 @@ class Events:
              ma10_15_steps_ago=round(before, 4), stop=bool(stop))
       if stop:
         trainer = rl_engine.actor_trainer
-        trainer._save_last_checkpoint()  # pylint: disable=protected-access
+        if trainer.checkpoint_manager.latest_step() != trainer.train_steps:
+          trainer.checkpoint_manager.save(
+              trainer.train_steps, trainer.model, trainer.optimizer,
+              save_only_lora_params=trainer._lora_enabled,  # pylint: disable=protected-access
+              force=True, custom_metadata={"global_step": n, "role": "actor"})
         trainer.checkpoint_manager.wait()
         ev.log("stop_rule_exit", n=n, ckpt_step=int(trainer.checkpoint_manager.latest_step()))
         os._exit(0)

@@ -33,9 +33,16 @@ def run(rates, steps_logged=None):
           i += 1
   ev = events_lib.Events(os.path.join(d, "events.jsonl"))
   saved = []
+  def save(step, model, optimizer, save_only_lora_params, force, custom_metadata):
+    del model, optimizer, save_only_lora_params
+    assert force and custom_metadata["global_step"] == len(rates)
+    saved.append(step)
+
   trainer = types.SimpleNamespace(
-      _save_last_checkpoint=lambda: saved.append(1),
-      checkpoint_manager=types.SimpleNamespace(wait=lambda: None, latest_step=lambda: 7))
+      train_steps=len(rates), model=None, optimizer=None, _lora_enabled=True,
+      checkpoint_manager=types.SimpleNamespace(
+          wait=lambda: None, save=save,
+          latest_step=lambda: saved[-1] if saved else 25))
   ev.install_stop_rule(types.SimpleNamespace(actor_trainer=trainer), gp, OFFSET, BATCH, BATCH * GENS)
   real_exit = os._exit
   os._exit = lambda code: (_ for _ in ()).throw(Exited())

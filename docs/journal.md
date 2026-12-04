@@ -569,3 +569,25 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   30-step minimum; ~11.6 h to the 100-step cap. Games get shorter as the policy wins more, so
   steps may get faster. The runtime was created at 14:41 UTC on Dec 3; checkpoints every 5 steps
   are mirrored so a runtime loss costs at most 5 steps plus the restart compile.
+- Coordinator (01:50): Colab runtimes run at most 12 h, so agrl-v5e-a7 (created 14:41 UTC) is
+  expected to go around 02:41 UTC. My call: E3a does not start on this runtime (c48_b4096 would end
+  about then, and step 0's compiles would be paid twice); queue r3w killed by PID before E3a,
+  queue r3x runs only `spd_v2_c48_b4096` (kept if it finishes in time). E3a starts on the next
+  runtime. Prepared for that:
+  - `--resume 1` in train_v5e.py: Tunix restores LoRA + optimizer + the global step (checkpoint
+    metadata; for a save without metadata the step number, one optimizer update per global step
+    here) and fast-forwards that many board-seed batches; the vLLM re-sync is skipped for
+    vanilla_v2 (shared weights). A run dir with a checkpoint now refuses to start without
+    `--resume 1`. The stop rule's final save carries the global step. Sampling RNG is not
+    restored (new keys after a resume). tests/resume_test.py (Tunix rl Trainer, toy LoRA model,
+    CPU): with and without metadata, step 3, LoRA weights and Adam state restored exactly, and the
+    seed fast-forward lands on step 3's boards; passes on the runtime CPU.
+  - Mirror: `scripts/mirror_jax_cache.sh` copies the persistent compile cache (2.8 GB, immutable
+    files; ~9 MB/s) to `.cache/jax_cache_mirror/` every 5 min; colab_pull now copies `ckpt/` of
+    e3* runs. The model is re-downloaded from the Hub on the new runtime (faster than the proxy).
+  - `scripts/colab_put_tree.py`: binary-safe upload, 40 MB chunks, 8 files at a time (~10 MB/s;
+    one stream is ~1.2 MB/s); checked byte-exact (md5) on a 48 MB file.
+  - `scripts/rebuild_runtime.sh small|big` (laptop) + `scripts/bootstrap_runtime.sh` (venv, the
+    Tunix branch tarball with --no-deps, recipe, model into /content/rl/hf, host guards) +
+    `scripts/e3a_start.sh` (waits for BOOTSTRAP_DONE and JAX_CACHE_UPLOADED, resumes if a
+    checkpoint was uploaded). E3a flags in `.cache/e3a_flags.txt` -> probe/e3a_flags.txt.
