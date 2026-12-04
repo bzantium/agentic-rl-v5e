@@ -1132,3 +1132,5 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
 - pq_r3 (PLE host, 9 GiB KV, seqs 48, page 128, TCMALLOC variables): step 0 1,415 s, RSS 27.6 GB
   at its end (avail 17.4 GiB). Its xprof window (s=1,509-1,548) produced a full trace (68 MB gz,
   319 MB xplane) with no RSS change across the stop: the variables do not break the profiler.
+- pq_r3 done at 20:03: warm step 1 291 s, RSS flat at 27.55 GB (avail 17.4 GiB). pq_r4 (PLE host,
+  9 GiB KV, seqs 64, page 128) started 20:03:19.
