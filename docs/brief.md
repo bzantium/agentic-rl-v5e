@@ -160,4 +160,8 @@
   master + fp32 Adam, LoRA lr 3e-5. Step-20 gate: MA(win, 10-19) >= MA(0-9) + 5 points; if not,
   restart from step 0 at LoRA lr 1e-4 (E3a-lr), E3a' as the lr control. E3b and the speed probes
   (M1, R1-R4) follow the run that continues.
+  User decision (09:37 UTC): E3a' runs unchanged until its stop rule fires or step 100 (no change
+  to --num_steps or the lr schedule mid-run: 3e-5 constant to step 39, cosine to 3e-6 by step
+  100). E3b (vLLM) is a fixed 50-step run, same seed, config and lr schedule otherwise, compared
+  against E3a' steps 0-49; it starts only on the user's go-ahead after the probe and bench results.
 

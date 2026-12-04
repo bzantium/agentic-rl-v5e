@@ -849,3 +849,7 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   tests/host_timing_test.py). scripts/post_e3ap_benches.sh (started 09:17) waits for the probe
   queue to end, then M3, M2 (16/64, 16/32, 128/32, 128/64), M4 (pq_m4: M1 config + --host_timing
   200). The trainer with --host_timing is staged as probe/train_v5e_m4.py and installed only then.
+- User decision (09:37): E3a' unchanged to its stop rule or step 100 (--num_steps and lr schedule
+  untouched: 3e-5 to step 39, cosine to 3e-6 by 100). E3b (vLLM) = fixed 50 steps, same seed /
+  config / lr schedule, compared against E3a' steps 0-49; go-ahead from the user after the probes
+  and benches. (brief.md decision log updated.)
