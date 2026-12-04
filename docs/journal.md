@@ -967,3 +967,6 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   Local: colab_pull.sh 90, ckpt_pull.sh 300 and memwatch.sh were started by main (they die with
   WSL; main restarts them). Mirror games.jsonl tail lags by a few minutes; gate.py on a partial
   last step shows n<64. Next reports to main: step 70, then every 10 steps (.cache/status.sh 10).
+- Planned WSL restart (12:17 UTC, 21:17 KST, sparse-disk conversion) done; runtime and E3a' (PID
+  481865, step 65 in progress) and e5_A_then_queues.sh (PID 484182) unaffected; a new agent took
+  over the keepalive at 12:23 UTC (get_runtime 12:23, execute_code 12:23 in session keepalive-rl2).
