@@ -13,3 +13,27 @@
 | P1-9 | plan | scope | high | body | E3 at 100 steps is 66% of compute | self | E3 runs to the approved cap, decision at the H4 step; extend only with cap left | done (plan) |
 | P1-10 | plan | scope | medium | body | E2 four settings; start-up and checkpoint narration in wall 4 | self | E2: the recipe's 24 and the best that fits the KV pool; start-up and resume become one sentence and a repo note | done (plan, brief) |
 | P1-11 | plan | scope | low | repo | E1 rung (a) repeats P2; (d) folded; final rung once | self | cite P2; fold; run once (E3 repeats it) | done (plan) |
+| D1-1 | draft | text | high | body | fp32 master and lr changed together; bf16 claim overgeneralized | self | limit claim, say both changed, drop bf16 line from curve | done |
+| D1-2 | draft | text | medium | body | held-out seeds share all 45 plane layouts with training | self | reword, one sentence on what it tests (analysis/layouts.py) | done |
+| D1-3 | draft | text | medium | body | page-size warm step confounded by allocator | self | drop warm-step pair, keep -18 % with caveat | done |
+| D1-4 | draft | text | medium | body | stability numbers untraced / overreaching | self | one sentence, per-step SE | done |
+| D1-5 | draft | figure | low | body | recipe bar excludes gradients | self | label | done |
+| D1-6 | draft | figure | medium | body | cover repeated the memory chart | self | cover B chosen | done |
+| D1-7 | draft | text | medium | body | role headings, method note placement | self | moved, renamed | done |
+| D1-8 | draft | text | medium | body | dense sentences, undefined Tunix, unexplained cold starts | self | rewritten | done |
+| D1-9 | draft | scope | medium | body | base 28.1 vs 9.4 comparison | self | one parenthetical | done (partly) |
+| D1-10 | draft | code | low | repo | code link anchor / README Reproduce | self | link fixed; README | open (README) |
+| D1-11 | draft | figure | low | body | image folder vs date | self | moved | done |
+| D1-12 | draft | text | low | body | roadmap, H4a sentence | self | trimmed | done |
+| D1-13 | draft | text | medium | body | time/cost vs v6e-8 | self | declined: no public step time or cost | declined |
+| D2-1 | draft | text | high | body | memory sum vs peak | self | see docs/reviews/D2 | done |
+| D2-2 | draft | text | medium | body | 9.4 vs 28.1 placement | self | see docs/reviews/D2 | done |
+| D2-3 | draft | text | medium | body | throughput section side checks | self | see docs/reviews/D2 | done |
+| D2-4 | draft | text | medium | body | why separate copy | self | see docs/reviews/D2 | done |
+| D2-5 | draft | text | low | body | 13.44 arithmetic | self | see docs/reviews/D2 | done |
+| D2-6 | draft | text | medium | body | micro-batch patch 0006 missing | self | see docs/reviews/D2 | done |
+| D2-7 | draft | text | medium | body | copy explanation, donation alternative | self | see docs/reviews/D2 | done |
+| D2-8 | draft | text | medium | body | page probes at 32 seqs | self | see docs/reviews/D2 | done |
+| D2-9 | draft | text | low | body | recipe fp32 comment source | self | see docs/reviews/D2 | done |
+| D2-10 | draft | text | low | body | five minutes median | self | see docs/reviews/D2 | done |
+| D2-11 | draft | text | low | body | cost of poor man's | self | see docs/reviews/D2 | declined: no data |

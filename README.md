@@ -1,45 +1,84 @@
-# TITLE: WHAT, ON WHAT
+# Agentic RL on one TPU v5e chip: Google's Tunix + Gemma 4 Plane Strike recipe
 
-TWO OR THREE SENTENCES: what was done, the headline result in plain words, and the post
-("The story is in [the blog post](https://bzantium.github.io/posts/agentic-rl-v5e/)."). What this repo is not,
-if a reader might expect a library.
+Google's multi-turn GRPO recipe (Tunix, Gemma 4 E2B, Plane Strike), published on a TPU v6e-8,
+moved to a single 16 GB TPU v5e chip on Colab. Four changes make it fit; 100 training steps take
+about five minutes each, and on 128 held-out games the base model wins 28.1% and the step-100 LoRA
+adapter 91.4%. The story is in [the blog post](https://bzantium.github.io/posts/agentic-rl-v5e/).
+This is a record of one study (scripts, Tunix patches, raw logs), not a library.
 
 ## Results at a glance
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/figures/example-dark.png"><img alt="ONE SENTENCE WITH THE KEY NUMBERS." src="docs/figures/example.png"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/figures/heldout-dark.png"><img alt="Held-out win rate on 128 games: base model 28.1% [21.1, 36.5], step-100 adapter 91.4% [85.3, 95.1]; the intervals do not overlap." src="docs/figures/heldout.png"></picture>
 
-WHAT IS PLOTTED, ON WHAT HARDWARE.
+Win rate on 32 held-out boards x 4 games (temperature 0.7), base model vs the step-100 adapter,
+TPU v5e-1.
 
-| CASE | METRIC | ... |
-|---|---:|---:|
+| what | value |
+|---|---:|
+| peak HBM over 100 training steps (of 15.75 GiB) | 14.43 GiB |
+| training win rate, steps 0-9 -> 90-99 (64 games per step) | 23.0% -> **83.0%** |
+| held-out win rate, base -> step-100 adapter (128 games) | 28.1% -> **91.4%** |
+| warm step time, median (steps 6-99) | 306 s |
+| decode cost per token, KV page 16 -> 128 (32 games in flight) | 13.6 -> **11.1 ms** |
 
-How the numbers were taken, in one sentence. Every number, with the run it came from, is in
-[docs/results.md](docs/results.md).
+One training run (not repeated), one warm step per page-size probe. Every number, with the run it
+came from, is in [docs/results.md](docs/results.md) (`python3 analysis/post_numbers.py`); what
+exists and what was planned but never measured is in [docs/inventory.md](docs/inventory.md).
 
 ## Reproduce
 
-HARDWARE AND RUNTIME NEEDED.
+Needs a Colab TPU v5e-1 runtime (15.75 GiB HBM, 47 GB host RAM) and about 10 hours of it for the
+100 steps, plus a Linux machine with the [GitHub CLI](https://cli.github.com/) or git for the setup.
+These are the commands the runs used, gathered here; they were not rerun end to end from a fresh
+clone in this form.
 
 ```bash
+# 1. On your machine: Tunix main at 9fab907 with this repo's patches, as a tarball for the runtime.
 git clone https://github.com/bzantium/agentic-rl-v5e && cd agentic-rl-v5e
-uv sync                                        # https://docs.astral.sh/uv/ ; workloads may need more (docs/guide.md)
-RUN_TAG=HARDWARE-DATE bash scripts/run_all.sh   # writes results/raw/$RUN_TAG and the tables
-uv run python analysis/plots.py                # figures in docs/figures/
+git clone https://github.com/google/tunix ../tunix-v5e
+git -C ../tunix-v5e checkout -b v5e-fixes 9fab9073 && git -C ../tunix-v5e am "$PWD"/patches/tunix/000[1-8]-*.patch
+mkdir -p .cache && git -C ../tunix-v5e archive --format=tar.gz -o "$PWD/.cache/tunix-v5e.tar.gz" v5e-fixes
+# 2. Copy to the runtime: results/probe/p0_install_latest.sh, scripts/bootstrap_runtime.sh,
+#    scripts/hostguard.sh, scripts/hostmon.sh and .cache/tunix-v5e.tar.gz into /content/rl/probe/,
+#    and rl/* into /content/rl/v5e/ (scripts/colab_put.sh does this through the runtime proxy).
+# 3. On the runtime: venv with the latest releases, patched Tunix, the recipe at 5d03937, the model.
+bash /content/rl/probe/bootstrap_runtime.sh
+# 4. The training run (E3a'): the flags of results/raw/e3ap_v2, from scripts/e3ap_resume_c.sh.
+export JAX_COMPILATION_CACHE_DIR=/content/rl/.jax_cache
+env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libtcmalloc.so.4 T=86400 bash /content/rl/v5e/run.sh /content/rl/runs/e3ap_v2 \
+  --num_steps 100 --stop_rule 0 --eval_every 0 --save_every 5 --seed 42 \
+  --fp32_master 1 --learning_rate 3e-5 --lr_end 3e-6 \
+  --rollout_engine vanilla_v2 --v2_max_num_seqs 64 --v2_num_scheduler_steps 8 \
+  --free_shm 1 --batch_size 8 --num_generations 8 --train_micro_batch_splits 8 \
+  $(cat results/raw/e3ap_v2/switch_flags_step5.txt)   # copy this file to the runtime first
+# 5. Back on your machine, with the run's logs in results/raw/<run>: numbers and figures.
+python3 analysis/post_numbers.py
+uv run python analysis/post_figs.py
 ```
+
+The held-out evaluation is the same command with `--eval_only 1` on step 0 (base) and on the step
+100 checkpoint (`--resume 1`); see scripts/e5_then_queues_b.sh. Steps 0-4 of the recorded run used
+the default padding (the `--train_completion_bucket 2048` cut in switch_flags_step5.txt started at
+step 5).
 
 ## Known issues
 
-See [docs/known_issues.md](docs/known_issues.md).
+See [docs/known_issues.md](docs/known_issues.md) and the upstream notes in
+[docs/upstream.md](docs/upstream.md).
 
 ## Acknowledgments
 
-PROGRAM AND CREDITS IN ONE OR TWO SENTENCES; PROJECTS THIS BUILDS ON; UPSTREAM PRS.
+Built on [Tunix](https://github.com/google/tunix), JAX and the recipe in
+[windmaple/planestrike-gemma4-rl](https://github.com/windmaple/planestrike-gemma4-rl) (its
+license: rl/LICENSE.recipe). The Tunix changes are in [patches/tunix](patches/tunix); none is
+filed upstream yet.
 
 ## References
 
 - [The blog post](https://bzantium.github.io/posts/agentic-rl-v5e/)
-- MAIN LIBRARIES AND THEIR DOCS; MODELS AND DATASETS (NOT IN THIS REPO, OWN LICENSES).
+- [Multi-turn agentic RL with Tunix and Gemma 4 on Google TPUs](https://developers.googleblog.com/multi-turn-agentic-reinforcement-learning-with-tunix-and-gemma-4-on-google-tpus/)
+- [Gemma 4 E2B](https://huggingface.co/google/gemma-4-E2B-it) (model weights, own license)
 
 ## License
 
-MIT
+See [LICENSE](LICENSE).

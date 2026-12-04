@@ -1,0 +1,3 @@
+distinct layouts the generator makes: 45
+distinct layouts among the 800 training boards: 45
+held-out boards: 32, distinct layouts 22, of them also in training: 22

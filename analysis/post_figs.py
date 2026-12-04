@@ -41,14 +41,14 @@ def probe_numbers():
 
 def memory(size="blog"):
   t = pk.current(); m = probe_numbers()
-  rows = ["Recipe: full fine-tune,\nfp32 weights + Adam", "LoRA r16, bf16 base,\nusual NNX train step",
+  rows = ["Recipe: full fine-tune,\nfp32 weights + Adam state", "LoRA r16, bf16 base,\nusual NNX train step",
           "LoRA r16, frozen base\nsplit out of the step", "Training + rollout,\none shared copy (peak)"]
   parts = [(m["fp32"], m["fp32_adam"] - m["fp32"]), (m["naive_in_use"], m["naive_temp"]),
            (m["split_args"], m["split_temp"]), (m["weights"], m["peak"] - m["weights"])]
   fig, ax = pk.figure(size, height=4.6, title="From 52 GiB to 14.4 GiB, under one chip's 15.75",
                       subtitle="HBM a configuration needs (GiB): model weights, and everything else "
                                "(optimizer state, XLA temporaries, rollout KV pool)",
-                      note="Source: results/probe/p1, p4, p4b (11,776-token sequences); results/raw/e3ap_v2 "
+                      note="Source: results/probe/p1 (recipe bar: weights + Adam moments, no gradients or activations), p4, p4b (11,776 tokens); results/raw/e3ap_v2 "
                            "(peak over 100 steps). TPU v5e-1, Gemma 4 E2B.",
                       left=2.3, right=0.9, top=1.25, bottom=0.2)
   pk.bare_axes(ax); ax.set_xticks([])
@@ -73,12 +73,10 @@ def memory(size="blog"):
 def curve(size="blog"):
   t = pk.current()
   _, rows = pn.main_run()
-  _, crow = pn.control()
   fig, ax = pk.figure(size, title="The adapter learns: 23% to 83% win rate over 100 steps",
                       subtitle="Training win rate per step (64 games each) and its 10-step mean, "
                                "TPU v5e-1, LoRA r16 on Gemma 4 E2B",
-                      note="Source: results/raw/e3ap_v2 (fp32 LoRA master, lr 3e-5), results/raw/e3a_v2 "
-                           "(bf16 LoRA, lr 3e-6, stopped at step 11)", right=1.6)
+                      note="Source: results/raw/e3ap_v2 (LoRA r16 with an fp32 master copy, lr 3e-5)", right=1.6)
   pk.style_axes(ax, "Win rate (%)", "Training step")
   ax.set_ylim(0, 100); ax.set_xlim(-2, 102)
   for r in rows:
@@ -87,16 +85,9 @@ def curve(size="blog"):
   for i, r in enumerate(rows):
     w = [x["win"] for x in rows[max(0, i - 9): i + 1]]
     ma.append(100 * sum(w) / len(w))
-  pk.line(ax, [r["step"] for r in rows], ma, t.blue, "fp32 LoRA master, 10-step mean",
+  pk.line(ax, [r["step"] for r in rows], ma, t.blue, "10-step mean",
           f"{ma[-1]:.0f}%", markers=False)
-  cma = []
-  for i, r in enumerate(crow):
-    w = [x["win"] for x in crow[max(0, i - 9): i + 1]]
-    cma.append(100 * sum(w) / len(w))
-  pk.line(ax, [r["step"] for r in crow], cma, t.orange, "bf16 LoRA, 10-step mean", f"{cma[-1]:.0f}%",
-          markers=False)
-  pk.legend(ax, [("fp32 LoRA master, 10-step mean", t.blue), ("bf16 LoRA, 10-step mean", t.orange),
-                 ("one step, 64 games", t.gray)], kind="line", loc="upper left")
+  pk.legend(ax, [("10-step mean", t.blue), ("one step, 64 games", t.gray)], kind="line", loc="upper left")
   return fig
 
 
@@ -131,13 +122,12 @@ if __name__ == "__main__":
   m = probe_numbers(); _, res, boards = pn.e5(); a, rows = pn.main_run(); _, crow = pn.control()
   ma = lambda rr, a_, b_: 100 * sum(r["win"] for r in rr if a_ <= r["step"] <= b_) / sum(1 for r in rr if a_ <= r["step"] <= b_)
   figs = [
-    (memory, "memory", f"HBM per configuration against the chip's {HBM:.2f} GiB: the recipe's full fine-tune needs "
-     f"{m['fp32_adam']:.2f} GiB, a LoRA step written the usual NNX way {m['naive_in_use'] + m['naive_temp']:.2f}, the same step "
+    (memory, "memory", f"HBM per configuration against the chip's {HBM:.2f} GiB: the recipe's fp32 weights and Adam state alone "
+     f"take {m['fp32_adam']:.2f} GiB, a LoRA step written the usual NNX way {m['naive_in_use'] + m['naive_temp']:.2f}, the same step "
      f"with the frozen base split out {m['split_args'] + m['split_temp']:.2f}, and training plus rollout on one shared copy "
      f"peaked at {m['peak']:.2f} GiB over 100 steps."),
     (curve, "curve", f"Training win rate per step over 100 steps on one v5e chip: the 10-step mean rises from "
-     f"{ma(rows, 0, 9):.0f}% to {ma(rows, 90, 99):.0f}%; the bf16 LoRA run stays near {ma(crow, 0, 11):.0f}% "
-     f"over its 12 steps."),
+     f"{ma(rows, 0, 9):.0f}% over steps 0-9 to {ma(rows, 90, 99):.0f}% over steps 90-99."),
     (heldout, "heldout", "Held-out win rate on {n} games: base model {b}, step-100 adapter {f}; the intervals "
      "do not overlap.".format(n=res["e5_base"][1], b=fmt(res["e5_base"]), f=fmt(res["e5_final"]))),
   ]

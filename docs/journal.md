@@ -1182,3 +1182,15 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
 - Draft on blog branch post-agentic-rl-v5e, _posts/2026-12-09-agentic-rl-v5e.md (date chosen after
   the scheduled 12-07 post; the user decides). Review round D1 running (facts, blind reader, craft,
   scope).
+
+## 2026-12-05 Rounds D1 fixes and D2 (draft)
+
+- D1 fixes applied (docs/reviews/D1/summary.md). Layout check: the recipe's generator makes 45
+  plane layouts; the 800 training boards cover all 45 and the 32 held-out boards use 22 of them
+  (analysis/layouts.py, analysis/out/layouts.txt). Post says held-out games, not new positions.
+- Curve figure: bf16 line removed (confound). Cover: B (chips) chosen; images moved to
+  img/posts/20261209 to match the post date.
+- D2 (blind reader + facts, last round): 10 accepted, 1 declined (docs/reviews/D2/summary.md).
+  Added patch 0006 (single-sequence micro-batches) and the donation alternative; page-size
+  sentence names max_num_seqs 32. Review rounds stop here (max 2).
+- README rewritten with Results at a glance and Reproduce.

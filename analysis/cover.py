@@ -63,16 +63,17 @@ def chips():
   ax.add_patch(Rectangle((x, y), w, h, facecolor="none", edgecolor=s.ink, lw=1.6, zorder=3))
   ax.add_patch(Rectangle((x, y), w, h * peak / hbm, facecolor=s.accent, lw=0, zorder=2))
   pk.cover_label(ax, s, x, 15, f"v5e: 1 chip, {peak:.1f} of {hbm:.2f} GiB", size=10, color=s.ink2)
-  pk.cover_message(ax, s, 10, 80, "still learns: 28% to 91%\non unseen boards")
+  pk.cover_message(ax, s, 10, 80, "still learns: 28% to 91%\non held-out games")
   return fig
 
 
 def board():
   """The game itself: a 6 x 6 board, the plane found, the strikes it took."""
   fig, ax, s = pk.cover_canvas("mint")
-  # an example board: the recipe's 8-cell plane shape (". # . / # # # / . # . / # # #"); the
-  # strike positions are illustrative, not from a logged game (games.jsonl has no cell positions)
-  plane = {(1, 1), (0, 2), (1, 2), (2, 2), (1, 3), (0, 4), (1, 4), (2, 4)}
+  # an example board: a real plane layout from the recipe's generator; the miss positions are
+  # illustrative, not from a logged game (games.jsonl has no cell positions)
+  import layouts  # the recipe's generator; the first training board's layout, as (row, col)
+  plane = {(c, r) for r, c in layouts.board(43_000_000)}
   misses = {(3, 1), (4, 3), (2, 0), (5, 5), (3, 4), (0, 0), (4, 1), (2, 3)}
   x0, y0, c = 52, 10, 11.5
   for i in range(6):
@@ -85,7 +86,7 @@ def board():
         ax.add_patch(Circle((x + (c - 1.2) / 2, y + (c - 1.2) / 2), 1.3, color=s.ink2, lw=0, zorder=2))
   _, res, _ = pn.e5()
   k, n, _, _ = res["e5_final"]
-  pk.cover_message(ax, s, 10, 80, f"{k} of {n} unseen\ngames won")
+  pk.cover_message(ax, s, 10, 80, f"{k} of {n} held-out\ngames won")
   pk.cover_label(ax, s, x0, 4, "example board", size=9, color=s.ink2)
   return fig
 
