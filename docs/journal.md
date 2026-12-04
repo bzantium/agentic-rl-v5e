@@ -647,3 +647,21 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
 - E3a steps 0-9 (03:09-04:32): win rate per step 25.0, 25.0, 9.4, 25.0, 28.1, 21.9, 25.0, 9.4,
   21.9, 25.0% (64 games each); MA10 21.6%, no trend yet. Steps 1-9 average 403.6 s (382-476; the
   476 s step 5 includes the first checkpoint save). Checkpoint 10 mirrored.
+- Coordinator (04:35): step 0 (before any update) was already 25%, so steps 0-9 show no learning.
+  Checks while E3a runs:
+  - Updates per step: Tunix's agentic learner takes mini_batch_size = batch_size = 8 groups =
+    the whole step's batch, so one optimizer update per step; train_micro_batch_size 1 x splits 8
+    is exact accumulation inside it (checkpoint step 5 after 5 steps confirms). The recipe runs
+    the same code, so it also makes one update per step (its lr schedule comment assumes
+    batch_size updates per step, so its cosine decay "from step 40" starts at update 320 and never
+    within 100 steps; same in E3a).
+  - Advantage: of 80 complete groups in steps 0-9, none has identical rewards (the shaped reward,
+    hits and step cost, varies within every group; std median 3.2), so RLOO advantages are non-zero
+    everywhere; 25 groups had no win, 1 all wins, 54 mixed.
+  - LoRA movement (analysis/lora_delta.py, checkpoints 5 and 10): ||B|| 0.0289 -> 0.0419,
+    ||B10 - B5|| 0.0188, but ||A10 - A5|| 0.0016 against ||A|| 78.0: A has almost not moved.
+    Cause: the LoRA params are bfloat16 (qwix gives LoRA the base param's dtype, and E3a's actor is
+    bf16). An Adam step is about lr = 3e-6 per element; A's elements are ~1e-2 (bf16 spacing there
+    ~6e-5), so A's updates round to zero; B started at 0 and moves while its entries are tiny
+    (q B mean |b| 8.8e-6), and will stall once they pass ~4e-4. The recipe kept the actor in fp32
+    for exactly this reason ("bf16 would round lr~1e-6 Adam updates away"); the LoRA port lost it.
