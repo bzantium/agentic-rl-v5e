@@ -767,3 +767,25 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   while the bf16 control E3a stays 0.59-1.67 (mean 0.91); E3a' win 0.30 over steps 7-10. The
   first thing the recipe learns (stop invalid strikes) is reproduced; win rate is not yet
   separable from noise. Step-20 gate: MA(10-19) >= MA(0-9) + 5 points (>= 28 %).
+- HANDOFF NOTE (07:16, in case the agent's context runs out). Exact next actions:
+  1. Keepalive on runtimes/agrl-v5e-a7 (session s-8d2bdb75-...): get_runtime every 5 min then
+     `.cache/settok.sh '<token>'`; a short execute_code every 10 min (new executionId each time);
+     a background `sleep 300` timer always running. Mirror loop: `scripts/colab_pull.sh 30`
+     (background, writes .cache/pull_loop.log); keep it running.
+  2. E3a' runs as PID 365552 (`scripts/e3ap_resume_b.sh`, run dir /content/rl/runs/e3ap_v2,
+     flags in e3ap_v2/switch_flags_step5.txt). Do not stop it. Per-step numbers:
+     `python3 analysis/phase_times.py <mirror>/e3ap_v2/events.jsonl`; win/invalid/repeats per 64
+     games from games.jsonl; norms from `lora_update_norms` events.
+  3. Step-20 gate (~08:15): MA(win, steps 10-19) >= 28 % (MA(0-9) = 23.0 %), invalid <= 0.3.
+     Report to the coordinator either way; if it fails, keep the run going until the user picks A
+     (restart from step 0 at LoRA lr 1e-4) or B (resume ckpt 20 at lr 1e-4).
+  4. Reports every 10 steps (win, MA10, step time) and any crash. Runtime loss: re-request v5e-1
+     every 2 min x30 then every 5 min, `scripts/rebuild_runtime.sh`, resume E3a' with the
+     flags of e3ap_v2/switch_flags_step5.txt and `--resume 1` (Tunix in the venv must carry
+     patches 0007 + 0008; 0009 only for the PLE probes).
+  5. After E3a' ends: install patch 0009 (probe/rl_cluster.py into the venv's tunix/rl/), run
+     the c48/c64 PLE-on-host probes (as in scripts/e3ap_switch10.sh, steps 3-4, with
+     --xprof_at 1:60:4; the trace now has no Python tracer) and analyse the trace with
+     `.cache/xprof_venv/bin/python analysis/xprof_decode.py <run>/xprof`; report the decode
+     overhead breakdown (kernels per layer, sampling, host gaps) before changing anything; then
+     E3b with the winning rollout config, same seed, plus a 2-step same-config timing check.
