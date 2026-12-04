@@ -1,0 +1,17 @@
+{"event": "table_ready", "gib": 4.38, "jax": "0.11.2"}
+{"method": "device", "n": 8, "ms": 0.165}
+{"method": "device", "n": 64, "ms": 0.179}
+{"method": "device", "n": 512, "ms": 0.226}
+{"method": "device", "n": 2048, "ms": 0.503}
+{"method": "device", "n": 12544, "ms": 1.351}
+{"method": "inject", "n": 8, "ms": 0.23, "exact": true}
+{"method": "inject", "n": 64, "ms": 0.574, "exact": true}
+{"method": "inject", "n": 512, "ms": 3.083, "exact": true}
+{"method": "inject", "n": 2048, "ms": 11.509, "exact": true}
+{"method": "inject", "n": 12544, "ms": 78.621, "exact": true}
+{"method": "host_gather", "error": "ValueError: memory_space of all inputs passed to `le` must be the same. Got one operand with type: int32<host>[8,1] and another operand with type: int32[1,1]"}
+{"method": "numpy", "n": 8, "ms": 0.233, "exact": true}
+{"method": "numpy", "n": 64, "ms": 0.451, "exact": true}
+{"method": "numpy", "n": 512, "ms": 3.103, "exact": true}
+{"method": "numpy", "n": 2048, "ms": 13.14, "exact": true}
+{"method": "numpy", "n": 12544, "ms": 68.858, "exact": true}

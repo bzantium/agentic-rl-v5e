@@ -614,3 +614,14 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   (uint32 view of the table, rows bitcast back on the chip; new compute_on call) and rerun as
   ple_host_bench2 by queue r3z, which replaced r3y (killed by PID during P5 cold16, the probe left
   to finish) and keeps the rest of r3y's order and the 03:00 E3a rule.
+- PLE-on-host bench 2 (02:46, results/raw/ple_host_bench2.jsonl): with the uint32 view, `inject`
+  (rows copied from the pinned-host table inside jit, the form that works in the fused decode loop)
+  runs and is exact: 0.23 ms for 8 rows, 0.57 (64), 3.1 (512), 11.5 (2,048), 78.6 (12,544),
+  against 0.17-1.35 ms with the table on the chip; numpy + device_put is the same as inject. A
+  decode step at 32 in flight looks up 32 rows: about +0.3 ms per step, small against the step
+  itself; a 4,096-token prefill chunk about +20 ms. That would free 4.38 GiB of HBM for the KV
+  pool (5 -> ~9 GiB), the lever against the c48/c64 eviction. `host_gather` (compute_on) still
+  fails on jax 0.11.2 (jnp.take's bounds check mixes host and device operands); not needed.
+- P5 cold16 (02:35-02:46): vLLM 0.34 alone, hbm 0.9, max length 12,544, 16 compile workers, empty
+  cache: init 635.2 s, 20,084 KV blocks, lowest host MemAvailable 30.1 GiB. warm16 running.
+- The runtime is still up at 02:53 (uptime 12 h 12 min), past the expected 12 h reclaim.
