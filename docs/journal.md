@@ -591,3 +591,12 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
     Tunix branch tarball with --no-deps, recipe, model into /content/rl/hf, host guards) +
     `scripts/e3a_start.sh` (waits for BOOTSTRAP_DONE and JAX_CACHE_UPLOADED, resumes if a
     checkpoint was uploaded). E3a flags in `.cache/e3a_flags.txt` -> probe/e3a_flags.txt.
+- spd_v2_c32_b4096 (01:30-02:03): step 0 1,329.6 s, step 1 403.8 s (rollout 273 + training 132),
+  HBM peak 14.20 GiB, live KV peak 11,724 of 18,204 pages. Against c32 at 2,048 tokens (407 s):
+  the same within noise; at 32 in flight the prefill budget is not what limits the step. E3a flags
+  (fastest warm step so far, by the rule): c32, 4,096 tokens; c48_b4096 still running.
+- Coordinator (02:00): don't leave the chip idle. queue r3y (after r3x's c48 run): PLE-on-host
+  lookup bench, P5 vLLM start cold then warm compile cache, train-step time and peak HBM vs
+  completion length (p4b split_run at 2,048 / 6,144 / 12,032), P5 small-shape cold; each skipped
+  past 03:00 UTC. If the runtime is still here at 03:00 the 12 h cap does not apply here, and r3y
+  starts E3a on this runtime with the pick rule's flags (via e3a_start.sh).
