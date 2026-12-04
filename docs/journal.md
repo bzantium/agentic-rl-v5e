@@ -1140,3 +1140,14 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   E5 base/final, probe runs pq_m1/r1/r1b/r2/r3 with the M1/R2/R3 traces, the JAX cache mirror
   (2.1 GB, 81 entries). Lost: pq_r4 (in its step 0) and all benches (M3, M2 x4, M4) not yet run.
   No new runtime created; waiting for the coordinator.
+- b1 loss, details (20:30): last good keepalive get_runtime 20:14:50 and execute_code 20:14:53
+  (pq_r4 s=577 then); first failure at 20:18 (both NOT_FOUND). Not the 24 h cap (age 5.5 h), not
+  memory (RSS 19.3 GB, hostguard silent). Second unexplained loss of a v5e-1 at about 5.5 h in this
+  project; recorded as a Colab-side reclaim.
+- Compute-unit check before a rebuild (coordinator's condition): get_subscription only returns the
+  tier (Pro), no balance. list_runtime_specs now marks A100 (both shapes), G4, L4 and V6E1 as not
+  eligible; earlier in this project all of them were eligible (H100 never was). T4, CPU and V5E1
+  remain eligible. Losing the premium accelerators is consistent with the compute units being used
+  up or nearly so, which would also explain the reclaim. The balance can't be read through the
+  API, so whether ~5 h of v5e-1 (about 25 units at an assumed 5 units/h, plus margin) fits is not
+  known. No runtime created; reported to the coordinator.
