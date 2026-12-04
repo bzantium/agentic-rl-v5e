@@ -944,3 +944,13 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
 - Proposal A approved (11:55): scripts/e5_A_then_queues.sh replaced e5_then_queues_b.sh (PID
   kill from Python, no shell self-match): E5 -> A (e3ap_lrA from the kept ckpt 60, --learning_rate
   1e-4 --lr_end 1e-4 --lr_decay none, --num_steps 80, all else as E3a', A_HOLD stops it) -> queues.
+- Local crash (12:06): the local WSL machine froze at 11:56 UTC (20:56 KST) and was restarted at
+  11:59 UTC (20:59 KST). Cause: host memory pressure (Windows 15.8 GB RAM nearly full, WSL capped
+  at 8 GB). The runtime and the training survived: last keepalive calls 11:53 UTC, next 12:03 UTC
+  (a 10 min gap, inside the 30 min reclaim window seen on 12-03). Lost: the driving agent and the
+  local mirror loops (colab_pull.sh, ckpt_pull.sh); main restarted the loops (colab_pull.sh 90,
+  ckpt_pull.sh 300) and a memory watchdog (~/.local/bin/memwatch.sh), refreshed the token at
+  12:03, and a new agent took over the keepalive at 12:05 (get_runtime, execute_code in session
+  keepalive-rl). On the runtime at 12:05: E3a' PID 481865 (resumed from ckpt 63) and
+  e5_A_then_queues.sh PID 484182 waiting; 23 GiB available. Local rules from now on: no local
+  model runs, no extra parallel downloads, at most one headless Chrome, light analysis only.
