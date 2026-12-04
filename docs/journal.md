@@ -1085,3 +1085,18 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   mostly by running out of 23 strikes, length 21.0). Training win rate at 96-99 was 85.2 %;
   the held-out 91.4 % is in line (4 games per board instead of 8, other boards).
   The probe queue started at 17:20:27 and the bench queue at 17:20:57 (runtime age 2.57 h).
+- Probes on b1: pq_m1 done (step 0 1,747 s, step 1 397 s; RSS 15 -> 33.2 GB over the cold
+  compile, +1.4 GB at the xprof stop, min avail 12.5 GiB). pq_r1 killed by the host guard at
+  18:28:08 (exit 137): RSS 34.8 GB at step 0's end, 36.8 GB during step 1, then avail 9.3 ->
+  2.5 GiB in 20 s at the xprof trace stop (xprof_start + 25 s); only step 0 is left (1,703 s).
+  Each probe is a fresh process with its own cold compile, and the compile memory stays.
+  Fix (coordinator approved 18:3x): POST_E3AP_HOLD set at 18:31 so the first queue stops after
+  pq_r2 (still running), and scripts/post_e3ap_probes_b.sh (PID 81718) waits for the old probe and
+  bench scripts (PIDs 54766, 56262) and any trainer to exit, removes the hold, then runs pq_r1b
+  (rerun, warm cache), R3, R4 and the benches M3, M2 x4, M4. All of these get
+  TCMALLOC_AGGRESSIVE_DECOMMIT=true TCMALLOC_RELEASE_RATE=10. The runtime's libtcmalloc.so.4
+  (gperftools 4.5.16) has both variables. Trainer runs preload it through run.sh. M3/M2 run python
+  without the preload (glibc malloc), so the variables can't affect them and all M2 variants use
+  the same allocator. M4 (= M1's config + host timing, tcmalloc + the variables) is checked
+  against M1's step time. Hostguard stays at 3 GiB. No age check per stage in _b; projected end at
+  ~9 h of age, watched by wait.sh and b1_queue's WARN.
