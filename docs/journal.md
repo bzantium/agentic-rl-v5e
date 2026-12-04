@@ -898,3 +898,20 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   MA(40-49) 69.8 % (published smoothed ~0.6 at 45). Invalid 0.00-0.19, repeats 0.03-0.12.
   ||dA|| 0.022-0.023, ||dB|| 0.023-0.024, entropy 0.279-0.299, grad_norm 0.004-0.005 (0.013 at 47).
   Step time 283-328 s (mean ~306). Stop rule n=50: ma10 69.8 % vs 61.4 %, no stop (resume_c armed).
+- HANDOFF NOTE 3 (11:24, written early as insurance; the agent may still be active, check with
+  main). Runtime runtimes/agrl-v5e-a7, my session s-aa8b2614-baa7-43f7-a9ea-8760a215d1fa.
+  Keepalive: get_runtime every <= 5 min then `bash .cache/settok.sh '<token>'` (never print it);
+  execute_code every <= 10 min (subprocess list args, `date; free -g; ps -p 365552`); helper
+  `.cache/wait.sh <secs> [token]` (stores the token, sleeps, prints the last gate line);
+  `.cache/status.sh N` prints the last N steps' win/invalid/repeats, step times, norms, entropy,
+  stop-rule rows. Foreground waits are capped near 180 s. Mirror loop `scripts/colab_pull.sh 30`
+  (PID 1077989) passes take ~280 s.
+  On the runtime, waiting in order: (1) E3a' PID 365552 (resume_b.sh) to step 100, ~15:10 UTC;
+  (2) e3ap_resume_c.sh: on a stop_rule_exit resumes with --stop_rule 0 (verify the resume event's
+  step, lr = schedule(Adam count), no recompile); (3) e5_then_queues_b.sh: after ckpt 100, e5_base
+  + e5_final (--eval_only, guards), then removes POST_E3AP_HOLD and starts post_e3ap_probes.sh and
+  post_e3ap_benches.sh; the two old queue instances (PIDs 426467, 428781) exit on E3a''s exit
+  because of the hold file. Reports every 10 steps to main in Korean (next: step 60 ~11:45,
+  70 ~12:35, 80 ~13:25, 90 ~14:15, 100 ~15:10). After E5: report win rates with 95% intervals;
+  after the probes/benches: analysis/xprof_decode.py (local .cache/xprof_venv) and
+  decode_overhead.py per probe, per-fix breakdown to main before any Tunix patch (gate).
