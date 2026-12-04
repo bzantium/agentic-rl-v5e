@@ -991,3 +991,8 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   started (PID 518052): waits for PID 484182 to exit, then, if E5_DONE exists, no E5_HOLD and no
   e3ap_lrA dir, removes POST_E3AP_HOLD and starts post_e3ap_probes.sh, then post_e3ap_benches.sh.
   E3a' and the E5 part are untouched. Order now: E3a' to 100 -> E5 -> probes M1, R1-R4 -> benches.
+- E3a' steps 80-89 (14:20): win 76.6, 73.4, 81.2, 89.1, 81.2, 87.5, 76.6, 71.9, 76.6, 81.2 %;
+  MA(80-89) 79.5 % (+1.2 over 70-79). Invalid 0.00-0.08 except 0.20 at step 81, repeats
+  0.00-0.19. ||dA|| 0.021-0.024, ||dB|| 0.024-0.026, entropy 0.254 -> 0.244, grad_norm
+  0.0037-0.0058. Step time 272-363 s (mean ~293). Host avail 16.1 -> 15.4 GiB (slow drift).
+  H4b check ahead: published smoothed ~0.95 at 100, E3a' ~0.80 at 80-89.
