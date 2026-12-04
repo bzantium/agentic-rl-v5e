@@ -523,3 +523,11 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   Queue r3s's bash killed at 00:18 (PID; its b4096 trainer left running); queue r3t takes over:
   b8192, then `spd_v2_c64_host10` (4,096 budget, 10 GiB host tier), then the PLE bench and the
   vLLM retry. Figure: live vs cached vs pool pages over time.
+- `spd_v2_c64_b4096` (64 in flight, 4,096-token budget, live-page counter on): steps 1564 / 512 s;
+  step 1 = rollout 385 s + training 128 s. Faster than b2048 (656 s) because the re-prefill runs
+  twice as wide (post-fill ~400 tok/s against ~250), still slower than c32 (407 s). Step 1:
+  prefill 3.89M tokens, hits 3.52M, zero preemptions. Live pages (global-attention pool) peak at
+  17,965 of 18,204 (98.7 %): at 64 in flight the running requests alone nearly fill the pool, and
+  after the fill live drops to 5-9k while cached pages (9-13k) are the wrong ones (hits ~10k per
+  10 s window). HBM peak 14.33 GiB. analysis/kv_timeline.py writes kv_timeline.tsv per run
+  (pool, live, cached, prefill, hits, preemptions, tok/s) for the figure.

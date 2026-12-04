@@ -1,0 +1,8 @@
+step 0: 1587 s = rollout 1438 s (from the previous step's end to the first update_actor) + training and the rest 149 s
+step 1: 514 s = rollout 385 s (from the previous step's end to the first update_actor) + training and the rest 128 s
+step 0: calls 1354, rollout 1416 s, 358288 tokens, 253 tok/s, mean in flight 45.3 (peak 64); tail (< 16 in flight) 384 s with 10043 tokens
+  seconds at in-flight level: 0-7: 154, 8-15: 154, 16-23: 80, 24-31: 5, 32-39: 88, 40-47: 52, 48-55: 45, 56-63: 124, 64-71: 715
+  tok/s per 20s bin: 67 70 70 70 70 70 70 70 70 70 70 70 70 70 70 70 72 90 90 119 200 200 200 1542 2678 2415 1629 331 137 137 137 137 137 137 137 137 582 930 633 542 486 395 331 312 296 275 242 94 60 60 60 353 37 37 37 51 25 25 25 46 20 20 20 28 18 18 18 21 12 12 15
+step 1: calls 1408, rollout 385 s, 374116 tokens, 971 tok/s, mean in flight 53.5 (peak 64); tail (< 16 in flight) 16 s with 6438 tokens
+  seconds at in-flight level: 0-7: 10, 8-15: 6, 16-23: 4, 24-31: 4, 32-39: 17, 40-47: 47, 48-55: 77, 56-63: 138, 64-71: 81
+  tok/s per 20s bin: 2975 2893 2570 2232 1509 964 611 504 418 399 428 376 361 369 344 313 306 391 703 39
