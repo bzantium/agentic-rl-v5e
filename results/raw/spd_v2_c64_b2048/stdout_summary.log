@@ -1,0 +1,36 @@
+2026-12-03 23:50:53 - INFO - [absl] [group] reward mean=-5.25 min=-7.63 max=-1.29
+2026-12-03 23:52:08 - INFO - [absl] [group] reward mean=-6.32 min=-22.28 max=2.08
+2026-12-03 23:53:29 - INFO - [absl] [group] reward mean=-7.59 min=-9.81 max=-5.66
+2026-12-03 23:55:51 - INFO - [absl] [group] reward mean=-8.37 min=-18.47 max=0.64
+2026-12-03 23:58:13 - INFO - [absl] [group] reward mean=-6.46 min=-15.62 max=3.00
+2026-12-03 23:58:14 - INFO - [absl] [group] reward mean=-6.70 min=-9.48 max=-4.59
+2026-12-03 23:58:17 - INFO - [absl] [group] reward mean=-5.72 min=-8.17 max=-0.53
+2026-12-03 23:58:18 - INFO - [absl] [group] reward mean=-4.19 min=-11.50 max=1.00
+2026-12-03 23:58:46 - INFO - [absl] Train loop finished in: 27.0495 seconds
+2026-12-03 23:59:02 - INFO - [absl] Train loop finished in: 16.0052 seconds
+2026-12-03 23:59:18 - INFO - [absl] Train loop finished in: 16.0022 seconds
+2026-12-03 23:59:40 - INFO - [absl] Train loop finished in: 22.1002 seconds
+2026-12-03 23:59:56 - INFO - [absl] Train loop finished in: 16.0060 seconds
+2026-12-04 00:00:12 - INFO - [absl] Train loop finished in: 16.0072 seconds
+2026-12-04 00:00:28 - INFO - [absl] Train loop finished in: 16.0095 seconds
+2026-12-04 00:00:44 - INFO - [absl] Train loop finished in: 16.0070 seconds
+2026-12-04 00:00:44 - INFO - [absl] Global step 0 completed in 1528.52 seconds.
+2026-12-04 00:00:44 - INFO - [absl] [step 0] train_reward=-6.325 train_solve=0.109 n=64 adv_abs_mean=4.720 compl_len=5776.0 time=1528.5s loss=-0.0006 grad_norm=0.0086 reduced_pg_loss=-0.0006 entropy=0.3187 kl=0.0000 log_ratio_abs=0.0000 clipfrac=0.0000
+2026-12-04 00:09:08 - INFO - [absl] [group] reward mean=-4.80 min=-8.76 max=2.36
+2026-12-04 00:09:09 - INFO - [absl] [group] reward mean=-6.73 min=-10.56 max=-3.48
+2026-12-04 00:09:13 - INFO - [absl] [group] reward mean=-9.81 min=-17.14 max=-4.51
+2026-12-04 00:09:14 - INFO - [absl] [group] reward mean=-5.03 min=-7.78 max=-1.16
+2026-12-04 00:09:18 - INFO - [absl] [group] reward mean=-4.37 min=-7.06 max=-0.56
+2026-12-04 00:09:19 - INFO - [absl] [group] reward mean=-5.76 min=-7.12 max=-2.50
+2026-12-04 00:09:22 - INFO - [absl] [group] reward mean=-8.25 min=-19.64 max=-5.01
+2026-12-04 00:09:28 - INFO - [absl] [group] reward mean=-8.36 min=-22.33 max=-2.37
+2026-12-04 00:09:44 - INFO - [absl] Train loop finished in: 16.0306 seconds
+2026-12-04 00:10:00 - INFO - [absl] Train loop finished in: 16.0061 seconds
+2026-12-04 00:10:16 - INFO - [absl] Train loop finished in: 16.0043 seconds
+2026-12-04 00:10:32 - INFO - [absl] Train loop finished in: 16.0045 seconds
+2026-12-04 00:10:48 - INFO - [absl] Train loop finished in: 16.0051 seconds
+2026-12-04 00:11:04 - INFO - [absl] Train loop finished in: 16.0030 seconds
+2026-12-04 00:11:26 - INFO - [absl] Train loop finished in: 22.1790 seconds
+2026-12-04 00:11:42 - INFO - [absl] Train loop finished in: 16.0069 seconds
+2026-12-04 00:11:42 - INFO - [absl] Global step 1 completed in 656.49 seconds.
+2026-12-04 00:11:42 - INFO - [absl] [step 1] train_reward=-6.638 train_solve=0.016 n=64 adv_abs_mean=4.074 compl_len=6307.6 time=656.5s loss=0.0003 grad_norm=0.0064 reduced_pg_loss=0.0003 entropy=0.3193 kl=0.0000 log_ratio_abs=0.0000 clipfrac=0.0000

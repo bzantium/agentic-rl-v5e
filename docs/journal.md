@@ -503,3 +503,18 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   logs `device_pages_live` (pages referenced by a running request, per cache manager), checked on
   the runtime with a CPU toy manager (6 taken, 4 cached-unreferenced: used 0.6, live 0.2). From
   `spd_v2_c64_b4096` on. For b2048 (and c32_nopfx) the evidence is preemptions = 0.
+- `spd_v2_c64_b2048` (64 in flight, 2,048-token budget): steps 1529 / 656 s; step 1 = rollout
+  ~525 s + training ~130 s, worse than c32's 407 s. Step 1 has no new compiles, so compiles are
+  not the cause. kv_stats in step 1 (30 s windows): while the pool fills (0 -> 100 % in ~90 s),
+  3,000 tok/s and ~240k prefix-hit tokens per window; from the moment it is full, hits fall to
+  ~8k per window, prefill pins at ~105k per window (the 2,048-token budget, every step) and
+  generation drops to 200-270 tok/s for the remaining ~7 min. Zero preemptions throughout.
+  Mechanism: a game between turns (waiting for the env or for its next request) holds no
+  request, so its history pages are unreferenced cache; once the pool is full, LRU eviction
+  takes exactly those pages, and each next turn re-prefills its whole game. So the KV pool is
+  the cap after all, but it shows up as prefix-cache eviction, not preemption, and the counter
+  "occupancy" alone could not tell (cached pages count as used). Step 1 totals: prefill 4.27M
+  tokens, hits 3.25M, for 377k generated. The c32 occupancy (34-36 %) was measured with the cache
+  off, i.e. live pages only; 32 histories fit in 291k tokens, 64 do not. The host tier
+  (`--v2_host_size_gib`) targets exactly this: evicted pages go to host RAM and swap back in
+  instead of being re-prefilled. Larger budgets (r3s b4096, b8192) speed the re-prefill itself.
