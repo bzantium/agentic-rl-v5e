@@ -5,8 +5,9 @@
 #  3. P7 train-step probe (PLE on host): lighter remat / 2 sequences per micro-step
 #  4. two 2-step rollout probes, PLE on host + 9 GiB KV pool: c48 and c64 (b4096), each with the
 #     fastest remat from P7 that peaks under 13.5 GiB
+#     (and train padding cut to 2048-token buckets, patch 0008)
 #  5. resume E3a' (--resume 1) with the fastest config (warm step 1 time); if nothing ran, as before
-#   nohup setsid bash /content/rl/probe/e3ap_switch.sh > /content/rl/runs/e3ap_switch.out 2>&1 &
+#   nohup setsid bash /content/rl/probe/e3ap_switch2.sh > /content/rl/runs/e3ap_switch2.out 2>&1 &
 R=/content/rl/runs; P=/content/rl/probe; V=/content/rl/venv_latest
 L=$R/e3ap_switch.log; log() { echo "$(date -u +%FT%TZ) $*" | tee -a $L; }
 export JAX_COMPILATION_CACHE_DIR=/content/rl/.jax_cache
@@ -17,7 +18,7 @@ log "ckpt 5 committed; stopping e3ap_v2 train pid=$PID"
 [ -n "$PID" ] && $V/bin/python -c "import psutil,sys; p=psutil.Process(int(sys.argv[1])); p.terminate(); p.wait(60)" $PID
 while pgrep -f 'train_v5e.py' > /dev/null; do sleep 5; done
 SP=$($V/bin/python -c "import tunix,os;print(os.path.dirname(tunix.__file__))")
-cp $P/ple_host.py $P/layers.py $SP/models/gemma4/ && log "patch 0007 installed in $SP"
+cp $P/ple_host.py $P/layers.py $SP/models/gemma4/ && cp $P/agentic_rl_learner.py $SP/rl/agentic/ && cp $P/configs.py $SP/common/ && log "patches 0007 0008 installed in $SP"
 # 3. train-step probe
 mkdir -p $R/p7_train_variants
 cd /tmp && HF_HUB_CACHE=/content/rl/hf HF_HUB_OFFLINE=1 timeout 1500 $V/bin/python $P/p7_train_variants.py 1 \
@@ -41,7 +42,8 @@ log "train remat chosen: $REMAT"
 COMMON="--num_steps 2 --stop_rule 0 --eval_every 0 --save_every 1000 --seed 42 --fp32_master 1 \
   --learning_rate 3e-5 --lr_end 3e-6 --rollout_engine vanilla_v2 --v2_max_num_seqs 64 \
   --v2_num_scheduler_steps 8 --free_shm 1 --batch_size 8 --num_generations 8 \
-  --train_micro_batch_splits 8 --v2_max_batched_tokens 4096 --ple_host 1 --v2_device_size_gib 9.0"
+  --train_micro_batch_splits 8 --v2_max_batched_tokens 4096 --ple_host 1 --v2_device_size_gib 9.0 \
+  --train_completion_bucket 2048"
 for C in 48 64; do
   log "probe spd_v3_c${C}_ple start"
   env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libtcmalloc.so.4 T=2700 bash /content/rl/v5e/run.sh $R/spd_v3_c${C}_ple \
@@ -59,7 +61,7 @@ for c in (48, 64):
         if r.get("event") == "step_end" and r.get("step") == 1 and r.get("global_step_time_s"):
             if best is None or r["global_step_time_s"] < best[0]: best = (r["global_step_time_s"], c)
 if best and best[0] < 400:
-    print(f"--ple_host 1 --v2_device_size_gib 9.0 --max_concurrency {best[1]} --v2_max_batched_tokens 4096 #{best[0]:.1f}")
+    print(f"--ple_host 1 --v2_device_size_gib 9.0 --max_concurrency {best[1]} --v2_max_batched_tokens 4096 --train_completion_bucket 2048 #{best[0]:.1f}")
 else:
     print("--v2_device_size_gib 5.0 --max_concurrency 32 --v2_max_batched_tokens 4096 #fallback")
 PY

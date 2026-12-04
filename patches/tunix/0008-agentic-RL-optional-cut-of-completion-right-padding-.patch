@@ -1,0 +1,192 @@
+From e3917fff5e19db0b186c954d4a5fe0b589b75d24 Mon Sep 17 00:00:00 2001
+From: bzantium <19511788+bzantium@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 14:31:09 +0900
+Subject: [PATCH] agentic RL: optional cut of completion right padding per
+ micro-step (train_completion_bucket)
+
+Completions are padded to max_response_length for every micro-step; with
+long, variable multi-turn trajectories a quarter of the train step is spent
+on padding. train_completion_bucket > 0 cuts each unpacked micro-step's
+completion axis to its longest real sequence (non-pad token or in the loss
+mask), rounded up to the bucket. Exact: only right padding goes, outside
+every loss mask and denominator and after every real token. Tests: split
+plus cut equals the full-group step (causal toy), unmasked tool tokens kept.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01AXAxju2VA7Zq9Rhrahbstg
+---
+ tests/rl/agentic/micro_batch_splits_test.py | 67 ++++++++++++++++++++-
+ tunix/common/configs.py                     |  5 ++
+ tunix/rl/agentic/agentic_rl_learner.py      | 41 +++++++++++++
+ 3 files changed, 111 insertions(+), 2 deletions(-)
+
+diff --git a/tests/rl/agentic/micro_batch_splits_test.py b/tests/rl/agentic/micro_batch_splits_test.py
+index af3db6ec..23f9c3ed 100644
+--- a/tests/rl/agentic/micro_batch_splits_test.py
++++ b/tests/rl/agentic/micro_batch_splits_test.py
+@@ -57,6 +57,19 @@ class _Toy(nnx.Module):
+     return self.head(h), cache
+ 
+ 
++class _CausalToy(_Toy):
++  """Causal attention, as in the real models: later (padding) positions
++  cannot change earlier ones, so cutting right padding is exact."""
++
++  def __call__(
++      self, x, segment_ids=None, positions=None, cache=None,
++      attention_mask=None,
++  ):
++    h = self.emb(x)
++    h = self.attn(h, mask=nnx.make_causal_mask(x)) + h
++    return self.head(h), cache
++
++
+ def _algo_config(loss_algo, loss_agg_mode):
+   return types.SimpleNamespace(
+       beta=0.0,
+@@ -105,8 +118,8 @@ def _group(num_seqs=8, prompt_len=3, completion_len=6, seed=0):
+   )
+ 
+ 
+-def _train_once(examples, grad_acc_steps, algo_config):
+-  model = _Toy(vocab=16, dim=8, rngs=nnx.Rngs(0))
++def _train_once(examples, grad_acc_steps, algo_config, model_cls=None):
++  model = (model_cls or _Toy)(vocab=16, dim=8, rngs=nnx.Rngs(0))
+   trainer = peft_trainer.PeftTrainer(
+       model,
+       optax.sgd(1.0),
+@@ -163,6 +176,56 @@ class MicroBatchSplitsTest(parameterized.TestCase):
+         max(float(np.abs(x).max()) for x in jax.tree.leaves(full)), 1e-4
+     )
+ 
++  @parameterized.product(
++      loss_agg_mode=(
++          "sequence-mean-token-mean",
++          "token-mean",
++          "seq-mean-token-sum",
++          "sequence-mean-token-sum-norm",
++      ),
++      bucket=(1, 2, 4),
++  )
++  def test_trimmed_split_step_equals_full_group_step(
++      self, loss_agg_mode, bucket
++  ):
++    algo_config = _algo_config("gspo-token", loss_agg_mode)
++    group = _group(completion_len=10)
++    chunks = agentic_rl_learner.split_train_example(group, 1)
++    trimmed = [
++        agentic_rl_learner.trim_completion_padding(c, bucket, pad_id=0)
++        for c in chunks
++    ]
++    self.assertLess(
++        min(t.completion_ids.shape[1] for t in trimmed),
++        group.completion_ids.shape[1],
++    )
++    full = _train_once([group], 1, algo_config, _CausalToy)
++    split = _train_once(trimmed, 8, algo_config, _CausalToy)
++    jax.tree.map(
++        lambda f, s: np.testing.assert_allclose(s, f, rtol=1e-5, atol=1e-6),
++        full,
++        split,
++    )
++
++  def test_trim_keeps_unmasked_real_tokens(self):
++    # Env/tool tokens are real input but outside the loss mask: keep them.
++    group = _group(num_seqs=2, completion_len=12)
++    ids = np.zeros((2, 12), np.int32)
++    ids[:, :7] = 5
++    mask = np.zeros((2, 12), np.float32)
++    mask[:, :3] = 1
++    example = group.replace(
++        completion_ids=jnp.asarray(ids), completion_mask=jnp.asarray(mask)
++    )
++    t = agentic_rl_learner.trim_completion_padding(example, 4, pad_id=0)
++    self.assertEqual(t.completion_ids.shape, (2, 8))
++    self.assertEqual(t.old_per_token_logps.shape, (2, 8))
++    self.assertEqual(t.prompt_ids.shape, group.prompt_ids.shape)
++    self.assertIs(
++        agentic_rl_learner.trim_completion_padding(example, 0, pad_id=0),
++        example,
++    )
++
+   def test_mean_of_chunk_means_would_differ(self):
+     # Negative control: averaging each slice's own normalized gradient (what a
+     # plain mean over micro-steps does) is not the full-group gradient when the
+diff --git a/tunix/common/configs.py b/tunix/common/configs.py
+index d40e73d4..516fb6ff 100644
+--- a/tunix/common/configs.py
++++ b/tunix/common/configs.py
+@@ -614,6 +614,11 @@ class RLTrainingConfig(TrainingConfig):
+   # sum over sequences or tokens. Agentic RL only; requires
+   # `train_micro_batch_size` and no sequence packing.
+   train_micro_batch_splits: int = 1
++  # Agentic RL, unpacked micro-steps: if > 0, each micro-step's completion
++  # axis is cut from `max_response_length` to its longest real sequence,
++  # rounded up to a multiple of this many tokens (one compiled shape per
++  # bucket). Exact: only right padding is removed. 0 keeps the full padding.
++  train_completion_bucket: int = 0
+   rl_profiler_config: Optional[RLProfileConfig] = None
+ 
+   def __post_init__(self):
+diff --git a/tunix/rl/agentic/agentic_rl_learner.py b/tunix/rl/agentic/agentic_rl_learner.py
+index 9b6bbfe8..660d5be0 100644
+--- a/tunix/rl/agentic/agentic_rl_learner.py
++++ b/tunix/rl/agentic/agentic_rl_learner.py
+@@ -154,6 +154,40 @@ def split_train_example(example: Any, seqs_per_chunk: int) -> list[Any]:
+   ]
+ 
+ 
++def trim_completion_padding(example: Any, bucket: int, pad_id: int) -> Any:
++  """Cuts a train example's right padding of the completion axis to a bucket.
++
++  Completions are padded to `max_response_length`; a micro-step whose
++  sequences are shorter pays for the padded positions in every layer. This
++  keeps the completion axis up to the last real token of any sequence in the
++  example (a token that is not `pad_id`, or one in the loss mask), rounded up
++  to a multiple of `bucket` (so a few shapes compile, not one per length).
++  Every leaf whose axis 1 is the completion length is cut. The loss is
++  unchanged: the cut positions are padding, outside every loss mask and
++  denominator, and later than every real token (causal attention).
++  """
++  if bucket <= 0:
++    return example
++  ids = np.asarray(example.completion_ids)
++  full = ids.shape[1]
++  real = (ids != pad_id) | (np.asarray(example.completion_mask) != 0)
++  cols = np.nonzero(real.any(axis=0))[0]
++  length = int(cols[-1]) + 1 if cols.size else 1
++  keep = min(full, -(-length // bucket) * bucket)
++  if keep >= full:
++    return example
++  n = ids.shape[0]
++  return jax.tree_util.tree_map(
++      lambda x: (
++          x[:, :keep]
++          if hasattr(x, "shape") and len(x.shape) >= 2
++          and x.shape[0] == n and x.shape[1] == full
++          else x
++      ),
++      example,
++  )
++
++
+ class AgenticRLLearner(abc.ABC, Generic[TConfig]):
+   """Base class for Agentic RL Learners using asynchronous rollouts."""
+ 
+@@ -1309,6 +1343,13 @@ class AgenticRLLearner(abc.ABC, Generic[TConfig]):
+         chunked_train_micro_batch = split_train_example(
+             merged_train_micro_batch, seqs_per_chunk
+         )
++        bucket = getattr(self._training_config, "train_completion_bucket", 0)
++        if bucket:
++          pad_id = self.rl_engine.rollout.pad_id()
++          chunked_train_micro_batch = [
++              trim_completion_padding(c, bucket, pad_id)
++              for c in chunked_train_micro_batch
++          ]
+       else:
+         chunked_train_micro_batch = [merged_train_micro_batch]
+ 
+-- 
+2.34.1
+

@@ -693,3 +693,20 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   fp32 copy, two separate zeros); the test now checks that all optimizer-state buffers are
   distinct and runs a donating jit over them; passes. HBM peak before the crash 14.38 GiB (+0.18
   GiB against E3a, the fp32 copy and moments). E3a' restarted 05:08 (same flags, fresh dir).
+- Correction (05:35): E3a's clipfrac = 0 is structural, not a symptom. With one optimizer update
+  per step (num_iterations 1, mini_batch = batch) Tunix skips the old-logp forward
+  (agentic_grpo_learner `can_fuse_in_loss`) and uses old = stop_gradient(current logp) inside the
+  loss (algo_core.py:554-574), so the PPO ratio is exactly 1 and nothing clips; the recipe has the
+  same setup. The bf16 diagnosis rests on ||dA|| alone (0.0016 against ||A|| = 78 between
+  checkpoints 5 and 10). E3a' gate, agreed with the coordinator: per-update ||dA|| near
+  lr x sqrt(#A elements) (~1e-2 to 1e-1), and ||A_ckpt5 - A_init|| against E3a's 0.0016;
+  pg_loss / grad_norm / entropy as information.
+- Logging note: Tunix writes an update's metrics one update late, so in E3a' steps 0-4 the
+  train_metrics event with train_step n holds update n's loss but update n+1's LoRA norms. From the
+  step-5 resume on, `lora_update_norms` is logged right after each update with its own count.
+- Speed breakdown of E3a (analysis/step_breakdown.py): warm 405 s = rollout 274 + train 131.
+  Decode 19.8 ms per forward at 32 in flight against a 6.6 ms weight+KV bandwidth floor (34 %),
+  still 12.8 ms at 4 in flight: per-forward overhead, not bandwidth. Two-wave rollout (64 games in
+  32 slots) loses ~40 s per step in the second-wave tail. Host/env idle ~0. Train pads every
+  sequence to 12,288 (mean real 8,305, 28 % padding): Tunix patch 0008 cuts it per micro-step to
+  2,048-token buckets (exact), est. -35 to -47 s per step.

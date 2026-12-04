@@ -77,6 +77,9 @@ arg_parser.add_argument("--remat", default="decoder", choices=["decoder", "block
                         "during training, so a lighter setting may fit.")
 arg_parser.add_argument("--remat_policy", default="",
                         help="jax.checkpoint_policies name for --remat decoder/block (default: the model's).")
+arg_parser.add_argument("--train_completion_bucket", type=int, default=0,
+                        help="> 0: cut each train micro-step's completion padding to its longest "
+                        "sequence, rounded up to this many tokens (Tunix patch 0008; exact).")
 arg_parser.add_argument("--ple_host", type=int, default=0,
                         help="1: per-layer-input embedding table (4.38 GiB) in pinned host memory, rows "
                         "copied to the chip per token (Tunix patch 0007); frees that HBM for the KV pool.")
@@ -419,6 +422,8 @@ cluster_config = rl_engine_lib.ClusterConfig(
         train_micro_batch_size=args.train_micro_batch_size,
         **({"train_micro_batch_splits": args.train_micro_batch_splits}
            if args.train_micro_batch_splits > 1 else {}),
+        **({"train_completion_bucket": args.train_completion_bucket}
+           if args.train_completion_bucket > 0 else {}),
         compute_logps_micro_batch_size=args.train_micro_batch_size,
         metrics_logging_options=metrics_logging_options,
         checkpoint_root_directory=CKPT_DIR,

@@ -191,16 +191,28 @@ class Events:
           a = np.asarray(v)
           if a.size == 1:
             rec[name.replace("/", "_")] = float(a)
-        try:
-          import fp32_master  # pylint: disable=g-import-not-at-top
-          rec.update(fp32_master.update_norms(trainer.optimizer) or {})
-        except Exception:  # pylint: disable=broad-except
-          pass
         ev.log("train_metrics", **rec)
       except Exception as e:  # pylint: disable=broad-except
         ev.log("train_metrics_error", error=f"{type(e).__name__}: {e}"[:300])
       return out
     trainer._log_metrics = wrapped  # pylint: disable=protected-access
+
+    # Tunix writes an update's metrics one update late (I/O overlaps the next step), so the
+    # train_metrics event with train_step n carries update n's loss but is written after update
+    # n + 1. The LoRA step norms are read here, right after each update, and logged on their own
+    # with the update count they belong to.
+    wfn = trainer._write_train_metrics  # pylint: disable=protected-access
+
+    def write_wrapped(*a, **k):
+      try:
+        import fp32_master  # pylint: disable=g-import-not-at-top
+        norms = fp32_master.update_norms(trainer.optimizer)
+        if norms:
+          ev.log("lora_update_norms", train_step=int(trainer.train_steps), **norms)
+      except Exception as e:  # pylint: disable=broad-except
+        ev.log("train_metrics_error", error=f"norms {type(e).__name__}: {e}"[:300])
+      return wfn(*a, **k)
+    trainer._write_train_metrics = write_wrapped  # pylint: disable=protected-access
 
   def _step_done(self):
     self.step += 1
