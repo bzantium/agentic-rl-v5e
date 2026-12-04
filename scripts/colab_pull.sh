@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Mirror /content/rl/runs from the Colab runtime into .cache/runs_mirror/<runtime id>/ over the
-# proxy (Jupyter contents API), skipping checkpoints and the per-trajectory tensorboard folders
+# proxy (Jupyter contents API), skipping checkpoints (except the E3 main runs', ~100 MB each,
+# copied off for resume) and the per-trajectory tensorboard folders
 # (thousands of small files, one request each; games.jsonl has the same records).
 # - Run folders are visited newest first (by the server's last_modified), so a live run is pulled
 #   before old ones.
@@ -55,7 +56,10 @@ def walk(path):
     for it in items:
         p = it["path"]
         if it["type"] == "directory":
-            if os.path.basename(p) in ("ckpt", "tb", "wandb", "trajectories"):  # trajectories: one tiny file per game
+            base = os.path.basename(p)
+            if base in ("tb", "wandb", "trajectories"):  # trajectories: one tiny file per game
+                continue
+            if base == "ckpt" and not p.startswith("content/rl/runs/e3"):  # main runs keep theirs
                 continue
             walk(p)
         else:

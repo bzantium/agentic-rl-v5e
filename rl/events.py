@@ -4,6 +4,7 @@ Every line has the wall time `t`, seconds since start `s`, the global step, HBM 
 (GiB), and host RSS (GiB). `instrument` wraps the RL engine's phase methods; the first call of
 each phase in a step is logged, plus the end of each weight sync.
 """
+import collections
 import json
 import os, threading, time
 import jax
@@ -46,6 +47,7 @@ class Events:
     self.path, self.t0, self.lock = path, time.time(), threading.Lock()
     self.step = 0
     self.stop_n = 0
+    self.stop_rule = None
     self.dev = jax.devices()[0]
     self._seen = set()
     self.log("config", args=run_args or {})
@@ -177,6 +179,55 @@ class Events:
     if self.stop_n and self.step >= self.stop_n:
       self.log("stop_after_steps", n=self.stop_n)
       os._exit(0)
+    if self.stop_rule is not None:
+      self.stop_rule()
+
+  def install_stop_rule(self, rl_engine, games_path, seed_offset, batch_size, games_per_step,
+                        min_steps=30,
+                        window=10, lookback=15, min_gain=0.02, target=0.90):
+    """The E3 stopping rule (docs/plan.md, fixed before E3): from `min_steps` on, stop when the
+    `window`-step moving average of the training win rate rose less than `min_gain` over the last
+    `lookback` steps, or reached `target`. The hard cap is --num_steps.
+
+    A step's games are found by board seed (step k plays seeds seed_offset + k*batch_size ...),
+    since policy_version stays 0 when actor and rollout share weights. On a stop the actor's
+    LoRA + optimizer state is saved at the current step before exiting."""
+    ev = self
+
+    def check():
+      games = {}
+      with open(games_path) as f:
+        for line in f:
+          g = json.loads(line)
+          if g.get("split") != "train":
+            continue
+          games[(g["seed"], g.get("pair_index"))] = g["won"]  # a resumed step's replay wins
+      won, cnt = collections.Counter(), collections.Counter()
+      for (seed, _), w in games.items():
+        k = (seed - seed_offset) // batch_size
+        if k >= 0:
+          won[k] += int(w); cnt[k] += 1
+      # Completed steps = leading steps with all their games logged (robust to a resume, where
+      # this process's own step counter restarts at 0).
+      n = 0
+      while cnt[n] >= games_per_step:
+        n += 1
+      if n < min_steps:
+        ev.log("stop_rule", n=n, win_rate=round(won[n - 1] / cnt[n - 1], 4) if n else None)
+        return
+      rate = [won[k] / cnt[k] if cnt[k] else float("nan") for k in range(n)]
+      ma = lambda k: sum(rate[k - window + 1:k + 1]) / window
+      now, before = ma(n - 1), ma(n - 1 - lookback)
+      stop = (now - before) < min_gain or now >= target
+      ev.log("stop_rule", n=n, win_rate=round(rate[-1], 4), ma10=round(now, 4),
+             ma10_15_steps_ago=round(before, 4), stop=bool(stop))
+      if stop:
+        trainer = rl_engine.actor_trainer
+        trainer._save_last_checkpoint()  # pylint: disable=protected-access
+        trainer.checkpoint_manager.wait()
+        ev.log("stop_rule_exit", n=n, ckpt_step=int(trainer.checkpoint_manager.latest_step()))
+        os._exit(0)
+    self.stop_rule = check
 
   def stop_after(self, rl_engine, n):
     del rl_engine

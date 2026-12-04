@@ -547,3 +547,25 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   pool) and 2 preemptions. Host RSS peak 33.5 GiB, HBM 14.21 GiB. So 64 games are now limited by
   the chip pool holding the live set (plus swap-in traffic), not by re-prefill; a bigger chip pool
   (PLE off the chip, ~9.3 GiB of KV) is the remaining lever if c32_b4096 / c48_b4096 don't win.
+- User decision (01:40, via coordinator): after `spd_v2_c32_b4096` and `spd_v2_c48_b4096`, start
+  E3a with vanilla_v2 at the fastest warm-step setting; PLE on host and vLLM e2 after E3a, before
+  E3b. Queue r3u's bash killed by PID (c32_b4096 trainer left running); queue r3w: c48_b4096,
+  then picks the fastest step 1 (step_end events) among spd_v2_c32 (407 s), c32_b4096, c48_b4096,
+  c64_b4096 (512 s), c64_host10 (414 s), logs it to runs/e3a_pick.log, and starts `e3a_v2`.
+- E3a setting: vanilla_v2, the 5 GiB fixed pool, 8 scheduler steps, prefix cache on + flush
+  (0003), splits 8, 8 boards x 8 games, seed 42 (train boards 43,000,000 + 8k ...; same flags and
+  seed reusable for E3b), recipe hyperparameters as in train_v5e.py defaults (LoRA r16, lr 3e-6
+  cosine from step 40), `--num_steps 100` (hard cap), `--stop_rule 1`, `--save_every 5`
+  (LoRA + optimizer, ~100 MB each; the mirror now copies `ckpt/` of runs named e3*),
+  `--eval_every 0`. On eval: plan.md says "eval interval above the step count"; in the agentic
+  learner an interval of 1000 still evaluates at train step 0 (0 % 1000 == 0), so 0 (no eval
+  dataset) is what turns it off. Stopping rule now in rl/events.py (`install_stop_rule`): after
+  each step, win rate per step from games.jsonl (step from board seed; policy_version stays 0 with
+  shared weights), completed steps = leading steps with all 64 games; from 30 steps, stop if the
+  10-step MA rose < 2 points over the last 15 steps or is >= 90 %, after saving the actor's LoRA
+  + optimizer at the current step. tests/stop_rule_test.py (synthetic games: < 30 steps, flat,
+  rising, 90 %, partial step) passes on the runtime CPU.
+- Expected E3a time at ~407 s/step: step 0 ~1,370 s (compiles) + 29 x 407 s = ~3.7 h to the
+  30-step minimum; ~11.6 h to the 100-step cap. Games get shorter as the policy wins more, so
+  steps may get faster. The runtime was created at 14:41 UTC on Dec 3; checkpoints every 5 steps
+  are mirrored so a runtime loss costs at most 5 steps plus the restart compile.

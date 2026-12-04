@@ -104,6 +104,8 @@ arg_parser.add_argument("--timeshare", default="none", choices=["none", "naive",
                         help="Trainer and vLLM take turns on the chip (rl/timeshare.py).")
 arg_parser.add_argument("--vllm_random_init", type=int, default=0,
                         help="1 = the recipe's dummy-weight init; on this host (47 GB RAM) it was OOM-killed.")
+arg_parser.add_argument("--stop_rule", type=int, default=0,
+                        help="1: the E3 stopping rule (docs/plan.md); --num_steps is the cap.")
 arg_parser.add_argument("--stop_after_steps", type=int, default=0, help="Exit after this many global steps (probes).")
 arg_parser.add_argument("--events", default="", help="JSONL of phase timings and HBM (default run_dir/events.jsonl).")
 arg_parser.add_argument("--wandb_project", default="planestrike")  # wandb is not installed here: tensorboard only
@@ -521,6 +523,9 @@ t0 = time.time()
 events.instrument_step_end(rl_engine, learner)  # shared weights: no sync_weights marks a step's end
 if args.stop_after_steps:
   events.stop_after(rl_engine, args.stop_after_steps)
+if args.stop_rule:
+  events.install_stop_rule(rl_engine, GAMES_PATH, TRAIN_SEED_OFFSET, args.batch_size,
+                          args.batch_size * args.num_generations)
 try:
   learner.train(train_dataset, eval_dataset=eval_dataset if args.eval_every > 0 else None)
 except BaseException as e:  # keep the failure as data
