@@ -915,3 +915,7 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   70 ~12:35, 80 ~13:25, 90 ~14:15, 100 ~15:10). After E5: report win rates with 95% intervals;
   after the probes/benches: analysis/xprof_decode.py (local .cache/xprof_venv) and
   decode_overhead.py per probe, per-fix breakdown to main before any Tunix patch (gate).
+- E3a' steps 50-59 (11:34): win 71.9, 68.8, 75.0, 73.4, 75.0, 73.4, 71.9, 73.4, 62.5, 71.9 %;
+  MA(50-59) 71.7 % (+1.9 over 40-49: the curve is flattening). Invalid 0.00-0.16, repeats
+  0.05-0.23. ||dA|| 0.021-0.022, ||dB|| 0.023-0.024, entropy 0.275-0.288, grad_norm 0.0035-0.008.
+  Step time 266-302 s (mean ~280). Stop rule n=60: 71.7 % vs 66.4 %, no stop.
