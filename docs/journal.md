@@ -644,3 +644,6 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
 - E3a steps 0-4: 1,405.2 / 398.0 / 385.0 / 394.3 / 415.2 s; step 0 win rate 25% (16/64). Host
   RSS flat at 26.6-26.9 GiB after step 0 (MemAvailable ~19 GiB). Checkpoint 5 (103 MB) mirrored
   with `custom_metadata {"global_step": 5, "role": "actor"}`, so a resume continues at step 5.
+- E3a steps 0-9 (03:09-04:32): win rate per step 25.0, 25.0, 9.4, 25.0, 28.1, 21.9, 25.0, 9.4,
+  21.9, 25.0% (64 games each); MA10 21.6%, no trend yet. Steps 1-9 average 403.6 s (382-476; the
+  476 s step 5 includes the first checkpoint save). Checkpoint 10 mirrored.
