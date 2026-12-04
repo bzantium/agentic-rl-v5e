@@ -931,3 +931,16 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   flattening starts at steps 20-40, before the decay. Loss and pg-loss are zero-mean (+-3e-4,
   +-3e-7: normalised advantages at ratio 1), grad_norm 0.004-0.006 flat, entropy 0.32 -> 0.28,
   sampler/trainer seq KL ~5e-4.
+- Stop rule fired (11:47:05) at n=63: MA10 70.6 % vs 69.5 % 15 steps earlier (< 2 points); ckpt 63
+  saved; resume_c resumed at 11:47:22 (sources matched the baseline), resume event ckpt_step 63,
+  train_steps 63, global_steps 63; lr at 63 by the schedule = 2.13e-5. The two old queue instances
+  exited on the hold file as designed.
+- Mirror gap found (11:52): colab_pull.sh skips files over 200 MB, and every E3 checkpoint's
+  optimizer state (fp32 master + Adam) is one 262 MB file, so local ckpts 5-60 hold model params
+  only (37 MB of 287 MB). New scripts/ckpt_pull.sh (loop every 300 s, curl, 262 MB in 25 s) copies
+  the big ckpt files of e3* runs and /content/rl/ckpt_keep; ckpt 60's optimizer file fetched.
+  The run keeps only its last two checkpoints on the runtime, so ckpt 60 was copied to
+  /content/rl/ckpt_keep/e3ap_v2_actor/60 at 11:51 for A.
+- Proposal A approved (11:55): scripts/e5_A_then_queues.sh replaced e5_then_queues_b.sh (PID
+  kill from Python, no shell self-match): E5 -> A (e3ap_lrA from the kept ckpt 60, --learning_rate
+  1e-4 --lr_end 1e-4 --lr_decay none, --num_steps 80, all else as E3a', A_HOLD stops it) -> queues.

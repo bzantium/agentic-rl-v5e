@@ -191,4 +191,10 @@
   fixes, same seed and config, step time before/after and an exactness check against E3a'.
   Result-changing options (int8 rollout, a turn token cap, async rollout) only with the user's
   approval.
+  Stop rule (11:47 UTC): fired at n=63 (MA10 70.6 % vs 69.5 % 15 steps earlier); resumed from
+  ckpt 63 with --stop_rule 0 as decided. Proposal A approved (11:55 UTC): LoRA lr 1e-4 constant,
+  branched from E3a''s ckpt 60 into a new run dir, 20 steps (60-79, same boards), all else as
+  E3a'; order E3a' to 100 -> E5 -> A -> probes/benches; stop A early if entropy < ~0.15 or invalid
+  strikes climb clearly. Post: one paragraph if A clearly beats 2 points per 10 steps, else a repo
+  note. Not B (two updates per rollout), not num_generations 16.
 
