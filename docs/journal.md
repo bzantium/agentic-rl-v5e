@@ -1122,3 +1122,9 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   Cause not known; it is the first run with the TCMALLOC variables. Watching pq_r3's trace.
   pq_m1's trace is 971 MB of JSON once unzipped: too big for the local WSL; analyse on the runtime
   host after the benches.
+- pq_r1b's empty trace explained (19:45): no profiler warnings in its log; kv_stats show the
+  engine idle (0 scheduled requests) from s=1,505 to 1,585 of step 1, with decode resuming at 1,595.
+  The --xprof_at 1:60:3 window (s=1,546-1,549) fell in that gap, while pq_m1's window
+  (1,830-1,855) had 1,900-2,200 scheduled requests per 10 s sample. Not the allocator; the
+  variables stay. Empty traces get a later trace-only rerun (window moved into decode, pending
+  approval); the per-op analysis starts from pq_m1 and pq_r2.
