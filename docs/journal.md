@@ -1070,3 +1070,18 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   5-step means against the published curve (context only, H4b): 26-30 59.4 % (published ~0.45
   at 30), 41-45 70.9 % (~0.6 at 45), 96-99 85.2 % (~0.95 at 100). H4a: 0-4 18.8 % -> 16-20
   49.4 % (+30.6 points, holds). The queue moved on to E5 (e5_base started 16:24:22).
+- E5 (b1, 16:24-17:20 UTC; analysis/e5_eval.py on the mirrored games.jsonl): 32 held-out boards
+  (seeds 10,000,000-10,000,031) x 4 games, temperature 0.7, vanilla_v2 with LoRA in the forward.
+  | | win (95% Wilson) | game length | invalid / game | repeats / game |
+  |---|---|---:|---:|---:|
+  | base (zero LoRA) | 28.1 % [21.1, 36.5] (36/128) | 21.04 | 0.91 | 1.06 |
+  | E3a' step 100 | 91.4 % [85.3, 95.1] (117/128) | 16.70 | 0.01 | 0.06 |
+  Per board: the adapter is better on 29 of 32, worse on 1, tied on 2. The intervals do not
+  overlap, so H4c holds. Guards: e5_base restored step 0, ||B|| = 0, ||A|| 77.99 (the random
+  init); e5_final restored step 100, ||B|| 1.163, ||A|| 78.01, first B leaf sum -0.0336; eval and
+  train seeds disjoint (43,000,000-43,000,799); both runs ended with eval_only_end (128 batches;
+  1,409 s and 1,264 s). Note: the base model wins 28.1 % here against the recipe's 9.4 % on 32
+  games with 22.44 strikes; not chased (different boards and game count; our base loses
+  mostly by running out of 23 strikes, length 21.0). Training win rate at 96-99 was 85.2 %;
+  the held-out 91.4 % is in line (4 games per board instead of 8, other boards).
+  The probe queue started at 17:20:27 and the bench queue at 17:20:57 (runtime age 2.57 h).
