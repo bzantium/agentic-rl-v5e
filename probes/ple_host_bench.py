@@ -6,6 +6,9 @@ by row (one row per token). Three ways to get n rows onto the chip, timed for n 
   inject   table in pinned host memory, rows copied inside jit: a loop of dynamic_slice on the
            host array + a transfer of each row to device memory (works inside the engine's
            fused decode loop, where the next tokens exist only on the chip)
+  host_gather  table in pinned host memory, one gather run on the host inside jit
+           (compute_on("device_host")) and the rows moved to device memory: one host op and one
+           transfer per call instead of one per row
   numpy    table in host RAM as numpy, rows gathered by numpy and sent with device_put (needs the
            token ids on the host first: prefill and training, not the fused decode loop)
 Prints one JSON line per (method, n) with the median of 20 calls, and writes them to argv[1].
@@ -79,6 +82,34 @@ try:
     log(method="inject", n=n, ms=round(s * 1e3, 3), exact=ok)
 except Exception as e:  # pylint: disable=broad-except
   log(method="inject", error=f"{type(e).__name__}: {str(e)[:600]}")
+
+# host_gather: one gather on the host inside jit, then one transfer of all rows
+try:
+  from jax.experimental.compute_on import compute_on
+
+  def gather_host(t, idx):
+    with compute_on("device_host"):
+      rows = t[idx]
+    return jax.device_put(rows, rep.with_memory_kind("device"))
+
+  f = jax.jit(gather_host, in_shardings=(host_sh, rep.with_memory_kind("pinned_host")),
+              out_shardings=rep)
+  for n in NS:
+    idx_np, want = ref[n]
+    idx_h = jax.device_put(jnp.asarray(idx_np), rep.with_memory_kind("pinned_host"))
+    s, out = timeit(f, table_host, idx_h)
+    ok = bool(np.array_equal(np.asarray(out), want))
+    log(method="host_gather", n=n, ms=round(s * 1e3, 3), exact=ok)
+  # the same with the token ids on the device (as in the decode loop)
+  f2 = jax.jit(lambda t, i: gather_host(t, jax.device_put(i, rep.with_memory_kind("pinned_host"))),
+               in_shardings=(host_sh, rep), out_shardings=rep)
+  for n in NS:
+    idx_np, want = ref[n]
+    s, out = timeit(f2, table_host, jnp.asarray(idx_np))
+    ok = bool(np.array_equal(np.asarray(out), want))
+    log(method="host_gather_dev_ids", n=n, ms=round(s * 1e3, 3), exact=ok)
+except Exception as e:  # pylint: disable=broad-except
+  log(method="host_gather", error=f"{type(e).__name__}: {str(e)[:600]}")
 del table_host
 
 # numpy gather on host + device_put of the rows
