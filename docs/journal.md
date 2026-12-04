@@ -754,3 +754,8 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   end (one config from step 5 on). The PLE-on-host (0007 + 0009) c48/c64 probes and the clean
   xprof run after E3a' ends, before E3b; the winner becomes E3b's rollout config, with a 2-step
   timing check of both configs so the E3a'/E3b comparison stays fair.
+- E3a' steps 0-9 (07:09): win 18.8 / 25.0 / 10.9 / 12.5 / 26.6 / 23.4 / 23.4 / 32.8 / 31.2 /
+  25.0 %, MA10 23.0 % (E3a 21.6 %). Padding cut from step 5: steps 6-9 take 391 / 364 / 357 /
+  376 s (mean 372) against 403 for steps 1-4 (-31 s, -8 %); the one logged update_actor call
+  (8 sequences) 10.5-11.9 s against 16.0. Per-update ||dA|| 0.038 -> 0.033 (updates 7-10),
+  grad_norm 0.0056, entropy 0.322. Host RSS steady at 31.8 GiB after the recompile.
