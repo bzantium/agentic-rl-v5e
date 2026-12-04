@@ -48,8 +48,7 @@ def memory(size="blog"):
   fig, ax = pk.figure(size, height=4.6, title="From 52 GiB to 14.4 GiB, under one chip's 15.75",
                       subtitle="HBM a configuration needs (GiB): model weights, and everything else "
                                "(optimizer state, XLA temporaries, rollout KV pool)",
-                      note="Source: results/probe/p1 (recipe bar: weights + Adam moments, no gradients or activations), p4, p4b (11,776 tokens); results/raw/e3ap_v2 "
-                           "(peak over 100 steps). TPU v5e-1, Gemma 4 E2B.",
+                      note="Recipe bar: weights and Adam moments only. Step bars at 11,776 tokens; last bar: peak over 100 steps.",
                       left=2.3, right=0.9, top=1.25, bottom=0.2)
   pk.bare_axes(ax); ax.set_xticks([])
   n = len(rows); ax.set_ylim(n - 0.5, -0.65); ax.set_xlim(0, 58)
@@ -59,7 +58,8 @@ def memory(size="blog"):
   for i, vals in enumerate(parts):
     spans = pk.stacked_bar(ax, i, vals, colors, h, horizontal=True)
     for (a, b), v, c in zip(spans, vals, colors):
-      pk.label_inside(ax, f"{v:.2f}", a, b, i, c)
+      if not pk.label_inside(ax, f"{v:.2f}", a, b, i, c):
+        pk.label_inside(ax, f"{v:.2f}", a, b, i, c, pad_px=3, size=7)
     x = max(sum(vals), HBM + 0.4)  # keep the total clear of the chip line
     pk.value_label(ax, f"{sum(vals):.2f} GiB", (x, i), 8, 0, ha="left", va="center", size=9.5)
   ax.axvline(HBM, color=t.orange, lw=pk.fs(1.5), zorder=1)
@@ -76,7 +76,7 @@ def curve(size="blog"):
   fig, ax = pk.figure(size, title="The adapter learns: 23% to 83% win rate over 100 steps",
                       subtitle="Training win rate per step (64 games each) and its 10-step mean, "
                                "TPU v5e-1, LoRA r16 on Gemma 4 E2B",
-                      note="Source: results/raw/e3ap_v2 (LoRA r16 with an fp32 master copy, lr 3e-5)", right=1.6)
+                      note="One run: LoRA rank 16, fp32 optimizer copy, learning rate 3e-5", right=1.6)
   pk.style_axes(ax, "Win rate (%)", "Training step")
   ax.set_ylim(0, 100); ax.set_xlim(-2, 102)
   for r in rows:
@@ -98,7 +98,7 @@ def heldout(size="blog"):
   fig, ax = pk.figure(size, height=3.4, title="On 128 held-out games: 28% for the base, 91% with the adapter",
                       subtitle="Win rate (%) with its 95% Wilson interval; 32 unseen boards x 4 games, "
                                "temperature 0.7, same boards for both",
-                      note="Source: results/raw/e5_base, results/raw/e5_final (TPU v5e-1)", left=2.2)
+                      note="32 held-out boards, 4 games each, temperature 0.7", left=2.2)
   pk.style_axes(ax, None, "Win rate (%)", grid="x", yfmt=None, xfmt="{:.0f}", baseline=False)
   ax.set_xlim(0, 100)
   pk.category_axis(ax, [n for _, n, _ in names], axis="y")

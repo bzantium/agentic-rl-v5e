@@ -1194,3 +1194,20 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   Added patch 0006 (single-sequence micro-batches) and the donation alternative; page-size
   sentence names max_num_seqs 32. Review rounds stop here (max 2).
 - README rewritten with Results at a glance and Reproduce.
+
+## 2026-12-05 Fresh-reader rounds and checker (blog-post step 5.3)
+
+- Owner caught two skipped steps: cover messages without numbers (decided 2026-12-03) and the
+  blog-post fresh reader on the rendered page, up to 3 readers. Both run now; also a skill audit
+  against blog-post and research-post (missed: experiments-stage review, research-repo R round,
+  preview themes, re-review of the PR, LinkedIn/X drafts, full Gate B).
+- Patch references in prose replaced by descriptive link text.
+- Covers: chip map, weight copies, held-out games drawn (numbers removed after owner's note); owner
+  asked for a cover matching the title: `one_chip` (analysis/cover.py --one) is the post cover.
+- Readers 1-3 on the rendered preview (ledger F1-F3): reader 3 reads it mostly straight through and
+  remembers the promise. Cuts parked in notes.md. Checker (C1): cover message and seven sentences
+  corrected to the material.
+- Figures: source notes in words, third memory bar labeled.
+- Next: experiments-stage review (repo/text gaps only, no runs), research-repo R round, cover
+  candidate sheet with the new cover, preview themes, PR re-review, LinkedIn/X, Gate B.
+

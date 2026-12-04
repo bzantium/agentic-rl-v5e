@@ -37,3 +37,13 @@
 | D2-9 | draft | text | low | body | recipe fp32 comment source | self | see docs/reviews/D2 | done |
 | D2-10 | draft | text | low | body | five minutes median | self | see docs/reviews/D2 | done |
 | D2-11 | draft | text | low | body | cost of poor man's | self | see docs/reviews/D2 | declined: no data |
+| F1-1 | draft | figure | high | body | Cover B (eight chips, one filled) had an empty half and a numeric message; owner decision 2026-12-03: cover messages without numbers | owner | New cover: eight faint host chips, one chip with the game on its die; message without numbers | done |
+| F1-2 | draft | text | medium | body | TL;DR was a list of numbers; reader skimmed it | reader 1 | TL;DR: four changes plus one result line | done |
+| F1-3 | draft | text | medium | body | Three temporary-memory figures and the donation aside lost the reader in the LoRA section | reader 1 | 17.5/1.1 GiB and donation aside cut (kept in results.md) | done |
+| F1-4 | draft | text | medium | body | Five-minutes section turned into probe caveats; recipe-curve comparison and 9.4% caveat read as side checks | reader 1 | cut to one sentence each / removed; parked in notes.md | done |
+| F1-5 | draft | figure | medium | body | Figure source lines showed internal paths; third memory bar had no number | reader 1 | notes rewritten in words; 4.77 label drawn at a smaller size | done |
+| F1-6 | draft | text | low | body | Patch numbers in prose (patch 0002 in the repo) | owner | link text names what each change does | done |
+| F2-1 | draft | text | medium | body | Patch 0006 sentence squeezed in; learning-rate restart unclear; rounding side check; held-out paragraph number list | reader 2 | 0006 sentence cut (parked); restart sentence rewritten; side check cut; held-out paragraph trimmed | done |
+| F3-1 | draft | text | low | body | Shared-weights and curve paragraphs number-heavy; alt text mismatched the cover | reader 3 | trimmed; alt fixed | done |
+| C1-1 | draft | text | high | body | Cover 'the whole recipe' overstates (LoRA, lr, patches) | checker | message: 'the same game and reward on the smallest TPU, and it still learns' | done |
+| C1-2 | draft | text | medium | body | 'single training run' hides resumes and smaller patches; lr decay after step 40 omitted; KV probe conditions; 'stopped' invalid strikes; RLOO baseline; step-time cause | checker | each sentence corrected to the material | done |

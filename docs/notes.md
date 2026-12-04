@@ -2,7 +2,12 @@
 
 ## Parked threads
 
-(none yet)
+Cut from the post on 2026-12-05 (fresh-reader rounds); the numbers stay in docs/results.md:
+- Donation as an alternative to splitting the base out of the step (forward 17.5 GiB temps, 1.1 GiB donated).
+- Patch 0006: train micro-batches below one 8-game group (31 GiB of temporaries otherwise).
+- KV page size 128 vs 16: 13.6 to 11.1 ms per generated token at max_num_seqs 32; one warm step each, allocator setting differed. Worth a proper run at 64.
+- The recipe's published curve (~0.95 at step 100, read off its plot) against this run's 85.0% mean over steps 95-99.
+- Base model 28.1% held-out vs 9.4% in the Google post (32 games on other boards).
 
 ## Working notes
 
