@@ -710,3 +710,10 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   32 slots) loses ~40 s per step in the second-wave tail. Host/env idle ~0. Train pads every
   sequence to 12,288 (mean real 8,305, 28 % padding): Tunix patch 0008 cuts it per micro-step to
   2,048-token buckets (exact), est. -35 to -47 s per step.
+- E3a' steps 0-4 (05:08-05:58, config of E3a): win 18.8 / 25.0 / 10.9 % (steps 0-2), step time
+  1,363 (compile) / 400 / 383 / 422 / 408 s. Gate (a): per-update ||dA|| 0.054, 0.049 (updates 2, 3).
+  Gate (b), checkpoint 5 against E3a's checkpoint 5 (same init; E3a's A barely moved):
+  ||A5(E3a') - A5(E3a)|| = 0.150 against E3a's ||A10 - A5|| = 0.0016; ||B5|| 0.302 against 0.029.
+  The fp32 master moves the adapter as intended. Stopped at the step-5 checkpoint (05:58, by PID,
+  exit 143) for the config switch (scripts/e3ap_switch3.sh): patches 0007 (PLE on host) and 0008
+  (train padding cut) installed; actor HBM with PLE on host 4.34 GiB (was 9.0).
