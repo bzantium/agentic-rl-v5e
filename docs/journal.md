@@ -1116,3 +1116,9 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   (seqs 32, page 16), R2 273 s (seqs 32, page 128). One step each; game lengths differ, so this is
   not yet a per-fix number (decode_overhead/xprof analysis next). _b chose page 128 for R3/R4;
   pq_r3 started 19:32:26.
+- Correction (19:40): pq_r1b's xprof trace has no TPU plane (13 KB, 1,296 events, planes
+  '/host:CPU' and 'Megascale Trace' only; stop took 3 s against 25 s in pq_m1). So "the xprof stop
+  added nothing" above says nothing about the allocator; the RSS cut before the trace stands.
+  Cause not known; it is the first run with the TCMALLOC variables. Watching pq_r3's trace.
+  pq_m1's trace is 971 MB of JSON once unzipped: too big for the local WSL; analyse on the runtime
+  host after the benches.
