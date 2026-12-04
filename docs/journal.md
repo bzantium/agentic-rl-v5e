@@ -871,3 +871,8 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   of decode) with E3a-opt steps 0-9 within 0.06 of E3a' in 10-step mean win rate. plan.md: vLLM
   rungs E1e2/E1sh/E1g/E1h dropped, E3a running as E3a' to 100, vLLM-eval paragraph superseded.
   Ledger has no open vLLM-switch items.
+- E3a' steps 30-39 (09:58): win 67.2, 68.8, 73.4, 57.8, 70.3, 64.1, 68.8, 57.8, 59.4, 68.8 %;
+  MA(30-39) 65.6 % (published smoothed ~0.45 over 30-40). Invalid 0.00-0.16, repeats 0.02-0.08 per
+  game. ||dA|| = ||dB|| 0.022-0.024, entropy 0.290-0.302, grad_norm 0.003-0.006 (0.0134 at step 38,
+  train 19.7 s that step). Step time 309-347 s (mean ~325). Stop rule at n=39: ma10 64.4 % vs 49.4 %
+  15 steps ago, no stop. Host avail 12.4 GiB. Cosine lr decay starts at step 40; step 100 ~15:25 UTC.
