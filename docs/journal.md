@@ -894,3 +894,7 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   e5_then_queues_b.sh (trainer staged as probe/train_v5e_e5b.py; also stops if a run lacks
   eval_only_end). Lesson: `pgrep -f PATTERN` inside `bash -c` matches that shell's own command
   line; kill by PID only after excluding it.
+- E3a' steps 40-49 (10:51): win 73.4, 70.3, 70.3, 68.8, 62.5, 82.8, 71.9, 67.2, 60.9, 70.3 %;
+  MA(40-49) 69.8 % (published smoothed ~0.6 at 45). Invalid 0.00-0.19, repeats 0.03-0.12.
+  ||dA|| 0.022-0.023, ||dB|| 0.023-0.024, entropy 0.279-0.299, grad_norm 0.004-0.005 (0.013 at 47).
+  Step time 283-328 s (mean ~306). Stop rule n=50: ma10 69.8 % vs 61.4 %, no stop (resume_c armed).
