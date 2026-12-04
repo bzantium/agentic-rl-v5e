@@ -1128,3 +1128,7 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   (1,830-1,855) had 1,900-2,200 scheduled requests per 10 s sample. Not the allocator; the
   variables stay. Empty traces get a later trace-only rerun (window moved into decode, pending
   approval); the per-op analysis starts from pq_m1 and pq_r2.
+- Re-trace design (coordinator, 19:47): start xprof on activity (scheduled_requests > 0 in two consecutive kv_stats samples after the step starts; fixed-offset fallback after N s) and log the window's scheduled-request counts beside the trace; plan to be brought for approval after the benches.
+- pq_r3 (PLE host, 9 GiB KV, seqs 48, page 128, TCMALLOC variables): step 0 1,415 s, RSS 27.6 GB
+  at its end (avail 17.4 GiB). Its xprof window (s=1,509-1,548) produced a full trace (68 MB gz,
+  319 MB xplane) with no RSS change across the stop: the variables do not break the profiler.
