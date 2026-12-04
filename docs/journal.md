@@ -641,3 +641,6 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   checkpoint every 5 steps (mirrored). RL engine ready 03:09; step 0 rollout began then. Expected:
   step 0 ~1,330 s (compiles), then ~404 s per step: 30 steps (first stop-rule check) ~03:10 +
   3.6 h = ~06:45 UTC; 100 steps ~12.4 h = ~15:30 UTC.
+- E3a steps 0-4: 1,405.2 / 398.0 / 385.0 / 394.3 / 415.2 s; step 0 win rate 25% (16/64). Host
+  RSS flat at 26.6-26.9 GiB after step 0 (MemAvailable ~19 GiB). Checkpoint 5 (103 MB) mirrored
+  with `custom_metadata {"global_step": 5, "role": "actor"}`, so a resume continues at step 5.
