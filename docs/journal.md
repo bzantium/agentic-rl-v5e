@@ -717,3 +717,21 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   The fp32 master moves the adapter as intended. Stopped at the step-5 checkpoint (05:58, by PID,
   exit 143) for the config switch (scripts/e3ap_switch3.sh): patches 0007 (PLE on host) and 0008
   (train padding cut) installed; actor HBM with PLE on host 4.34 GiB (was 9.0).
+- Step-5 switch, what happened (06:00-06:05):
+  - P7 (train step, PLE on host): actor arguments 4.29 GiB (was 8.67). The 12,032-token remat
+    variants all hit the persistent compile cache (2-3 s compiles, identical times 2.08 s), so the
+    remat setting did not reach the layers in that probe (model.config after qwix is not the
+    object the layers read); the one variant that did recompile, dots_with_no_batch_dims_saveable
+    at 6,144 tokens, needs 29.95 GiB of temporaries. Lighter remat does not fit at these lengths;
+    dropped (the analysis put it at -10 s at best). 2 sequences per micro-step at 6,144: 0.99 s
+    per sequence against ~1.0 for one, no gain.
+  - c48 probe with PLE on host + 9 GiB KV: OOM allocating the KV pool (709 MiB free) at 4.34 GiB
+    of weights. Cause: rl_cluster's weight placement checks every Param's dtype and sharding; the
+    uint32 host table failed both, so the LoRA vanilla_v2 rollout fell back to SEPARATE and took
+    its own weight copy. Fixed in Tunix patch 0009 (host-resident params skipped; CPU test).
+    The switch script picked a remat flag from the invalid P7 numbers, so it was stopped by PID
+    before the c64 probe got anywhere.
+  - E3a' resumed at 06:04 from checkpoint 5 with the steps 0-4 rollout config (c32, b4096, 5 GiB
+    KV, PLE on chip) plus the exact train padding cut (--train_completion_bucket 2048) and a 4 s
+    xprof trace 60 s into the second step after the resume. PLE-on-host and c48/c64 move to the
+    step-10 checkpoint window.

@@ -1,0 +1,88 @@
+From c2a7f2ede8feb64c3f36884de7e7936700919148 Mon Sep 17 00:00:00 2001
+From: bzantium <19511788+bzantium@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 15:06:02 +0900
+Subject: [PATCH] rl_cluster: host-resident params do not decide actor/rollout
+ weight placement
+
+With the Gemma 4 per-layer-input table in host memory (patch 0007, uint32
+pairs on pinned_host) the dtype and sharding checks of the weight placement
+failed on that one leaf, so a LoRA vanilla_v2 rollout fell back to SEPARATE
+and took its own copy of the weights (KV pool allocation then ran out of
+HBM). Host-resident leaves are now skipped by the dtype check and compared
+with the rollout sharding in their own memory kind.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01AXAxju2VA7Zq9Rhrahbstg
+---
+ tests/models/gemma4/ple_host_test.py |  5 +++++
+ tunix/rl/rl_cluster.py               | 24 ++++++++++++++++++++++--
+ 2 files changed, 27 insertions(+), 2 deletions(-)
+
+diff --git a/tests/models/gemma4/ple_host_test.py b/tests/models/gemma4/ple_host_test.py
+index 82289210..4505bb27 100644
+--- a/tests/models/gemma4/ple_host_test.py
++++ b/tests/models/gemma4/ple_host_test.py
+@@ -55,6 +55,11 @@ class PleHostTest(absltest.TestCase):
+     got = jax.jit(ple_host.gather_rows)(param.value, tokens)
+     np.testing.assert_array_equal(np.asarray(got), want[np.asarray(tokens)])
+     self.assertEqual(param.value.sharding.memory_kind, "pinned_host")
++    # rl_cluster leaves host-resident params out of the actor/rollout weight
++    # placement decision (else the rollout would get its own weight copy).
++    from tunix.rl import rl_cluster  # pylint: disable=g-import-not-at-top
++    self.assertTrue(rl_cluster.is_host_resident(param.value))
++    self.assertFalse(rl_cluster.is_host_resident(jnp.ones(3)))
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tunix/rl/rl_cluster.py b/tunix/rl/rl_cluster.py
+index 50e84f35..56068597 100644
+--- a/tunix/rl/rl_cluster.py
++++ b/tunix/rl/rl_cluster.py
+@@ -82,6 +82,14 @@ MetricsBuffer = perf_metrics.MetricsBuffer
+ _TRAJECTORY_STORE_SUBDIR = "trajectories"
+ 
+ 
++def is_host_resident(x: Any) -> bool:
++  """Whether `x` is a jax.Array placed in (pinned or unpinned) host memory."""
++  sharding = getattr(x, "sharding", None)
++  return isinstance(x, jax.Array) and getattr(
++      sharding, "memory_kind", None
++  ) in ("pinned_host", "unpinned_host")
++
++
+ class WeightPlacement(enum.Enum):
+   """How the actor and the rollout hold the policy weights."""
+ 
+@@ -312,7 +320,14 @@ class RLEngine:
+       actor: The actor model.
+     """
+     rollout_cfg = self.get_rollout_config(Mode.TRAIN)
+-    param_leaves = jax.tree.leaves(nnx.state(actor, nnx.Param))
++    # Params kept in host memory (e.g. Gemma 4's per-layer-input table, read
++    # by row; see models/gemma4/ple_host.py) are read in place by both the
++    # actor and the rollout and do not decide the placement.
++    param_leaves = [
++        x
++        for x in jax.tree.leaves(nnx.state(actor, nnx.Param))
++        if not is_host_resident(x)
++    ]
+     same_rollout_dtype = bool(param_leaves) and (
+         rollout_cfg.data_type is None
+         or all(
+@@ -366,7 +381,12 @@ class RLEngine:
+         jax.tree.leaves(
+             jax.tree.map(
+                 lambda x, sharding: isinstance(x, jax.Array)
+-                and x.sharding.is_equivalent_to(sharding, x.ndim),
++                and x.sharding.is_equivalent_to(
++                    sharding.with_memory_kind(x.sharding.memory_kind)
++                    if is_host_resident(x)
++                    else sharding,
++                    x.ndim,
++                ),
+                 params,
+                 rollout_shardings,
+             )
+-- 
+2.34.1
+
