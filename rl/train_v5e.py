@@ -72,6 +72,14 @@ arg_parser.add_argument("--mesh", type=int, default=1, help="fsdp size; the reci
 arg_parser.add_argument("--actor_dtype", default="bf16", choices=["bf16", "fp32"])
 arg_parser.add_argument("--lora_rank", type=int, default=16, help="0 = full fine-tune (the recipe).")
 arg_parser.add_argument("--lora_alpha", type=float, default=32.0)
+arg_parser.add_argument("--remat", default="decoder", choices=["decoder", "block", "none"],
+                        help="Train-step rematerialization (the recipe: decoder). The KV pool is freed "
+                        "during training, so a lighter setting may fit.")
+arg_parser.add_argument("--remat_policy", default="",
+                        help="jax.checkpoint_policies name for --remat decoder/block (default: the model's).")
+arg_parser.add_argument("--ple_host", type=int, default=0,
+                        help="1: per-layer-input embedding table (4.38 GiB) in pinned host memory, rows "
+                        "copied to the chip per token (Tunix patch 0007); frees that HBM for the KV pool.")
 arg_parser.add_argument("--fp32_master", type=int, default=0,
                         help="1: keep an fp32 copy of the trained (LoRA) params and fp32 Adam state "
                         "in the optimizer (rl/fp32_master.py); the model stays bf16. Without it a "
@@ -272,7 +280,10 @@ model_dir = huggingface_hub.snapshot_download(repo_id=MODEL_VERSION, max_workers
 mesh = jax.make_mesh(MESH_SHAPE, MESH_AXIS_NAMES,
                      axis_types=(jax.sharding.AxisType.Auto,) * len(MESH_SHAPE))
 config = model_lib.ModelConfig.gemma4_e2b()
-config.remat_config = model_lib.RematConfig.DECODER
+config.remat_config = {"decoder": model_lib.RematConfig.DECODER, "block": model_lib.RematConfig.BLOCK,
+                       "none": model_lib.RematConfig.NONE}[args.remat]
+if args.remat_policy:
+  config.remat_policy = args.remat_policy
 config.use_flash_attention = True
 config.flash_attention_block_size = 256
 config.use_sliding_window_kv_cache = False
@@ -297,6 +308,10 @@ if args.lora_rank > 0:
         rngs=nnx.Rngs(args.seed), **actor.get_model_input())
   actor.config.remat_config = _remat
   events.log("lora_applied")
+if args.ple_host:
+  from tunix.models.gemma4 import ple_host  # pylint: disable=g-import-not-at-top
+  ple_host.move_per_layer_input_embedding_to_host(actor)
+  events.log("ple_on_host", memory_kind=str(actor.embedder.per_layer_input_embedding.value.sharding.memory_kind))
 
 tokenizer = transformers.AutoTokenizer.from_pretrained(MODEL_VERSION)
 chat_parser = strike_tool.Gemma4ToolChatTemplateParser(
