@@ -101,7 +101,7 @@
 
 - **One post or a series:** one post.
 - **Title candidates:** (Gate A: 1 chosen; voice "I")
-  1. "Agentic RL on One 16 GB TPU Chip" (subtitle: Shrinking Google's Tunix + Gemma 4 Plane Strike
+  1. "Poor Man's Agentic RL: Gemma 4 on One 16 GB TPU Chip" (chosen 2026-12-04; was "Agentic RL on One 16 GB TPU Chip") (subtitle: Shrinking Google's Tunix + Gemma 4 Plane Strike
      recipe from a v6e-8 to a v5e-1) (recommended)
   2. "The Same Weights, Twice: Fitting Agentic RL on One TPU v5e"
   3. "Can One v5e Chip Still Teach Gemma 4 to Play?"
@@ -135,7 +135,7 @@
      persistent compile cache, in-place weight update, keeping the frozen base resident and
      swapping only merged deltas, pinned host memory, overlapping transfers). Switch time per step
      before and after each change; likely the core of section 5 and a headline number.
-  4. Title "Agentic RL on One 16 GB TPU Chip"; body voice "I".
+  4. Title "Poor Man's Agentic RL: Gemma 4 on One 16 GB TPU Chip" (2026-12-04, replaces "Agentic RL on One 16 GB TPU Chip"); body voice "I".
   5. Repo name `agentic-rl-v5e` approved; private GitHub repo.
 - **Compute cap:** Colab TPU v5e-1 only, no unit cap (as long as Colab allows); units journaled.
 
