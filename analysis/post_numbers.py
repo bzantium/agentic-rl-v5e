@@ -1,6 +1,8 @@
-"""Every number the post quotes about the main run (E3a'), the bf16 control (E3a), E5 and the
-rollout probes, computed from results/raw. Prints markdown; `--write` replaces the AUTO blocks in
-docs/results.md.
+"""Every number the post quotes, computed from committed files: the memory ladder (results/probe,
+results/raw/e3ap_v2, e3a_v2), the LoRA movement (analysis/out/e3a_lora_delta_5_10.txt), the board
+layouts (analysis/out/layouts.txt), the main run (E3a'), the bf16 control (E3a), E5, the rollout
+probes and the failed runs. Each row names its source file. Prints markdown; `--write` replaces the
+AUTO:post block in docs/results.md.
 
 usage: python3 analysis/post_numbers.py [--write]
 """
@@ -14,6 +16,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "results" / "raw"
+PROBE = ROOT / "results" / "probe"
+OUT = ROOT / "analysis" / "out"
 TRAIN_SEED0 = 43_000_000
 
 
@@ -105,7 +109,10 @@ def e5():
          "| model | win % [95% Wilson] | wins / games | game length | invalid / game | repeats / game |",
          "|---|---:|---:|---:|---:|---:|"]
   boards = {}
+  temps = set()
   for name in ("e5_base", "e5_final"):
+    cfg = json.loads((RAW / name / "config_event.txt").read_text().split(" ", 1)[1])
+    temps.add(cfg["args"]["temperature"])
     g = [x for x in jl(RAW / name / "games.jsonl") if x["split"] == "eval"]
     n = len(g); k = sum(x["won"] for x in g); lo, hi = wilson(k, n)
     res[name] = (k, n, lo, hi)
@@ -119,13 +126,14 @@ def e5():
   common = sorted(set(boards["e5_base"]) & set(boards["e5_final"]))
   b = sum(boards["e5_final"][s] > boards["e5_base"][s] for s in common)
   wv = sum(boards["e5_final"][s] < boards["e5_base"][s] for s in common)
-  out += ["", f"boards {len(common)} (seeds {min(common)}-{max(common)}): adapter better on {b}, worse on {wv}, "
+  out += ["", f"sampling temperature {', '.join(map(str, sorted(temps)))} (config_event.txt of both runs)",
+          f"boards {len(common)} (seeds {min(common)}-{max(common)}): adapter better on {b}, worse on {wv}, "
           f"tied {len(common) - b - wv}"]
   return out, res, boards
 
 
 def probes():
-  out = ["### Rollout probes (2 steps each, E3a' config otherwise; results/raw/pq_*)", "",
+  out = ["### Rollout probes (2 steps each, E3a' config otherwise; results/raw/pq_*; not cited in the post)", "",
          "| probe | change from M1 | step 1 s | HBM peak GiB | host RSS at step 0 end GiB |",
          "|---|---|---:|---:|---:|"]
   desc = {"pq_m1": "E3a' rollout config (max_num_seqs 64, page 16)", "pq_r1": "max_num_seqs 32",
@@ -137,6 +145,148 @@ def probes():
     pk = max((e.get("hbm_peak_GiB", 0) for e in jl(RAW / r / "events.jsonl")), default=0)
     out.append(f"| {r} | {d} | {s1:.0f} | {pk:.2f} | {se[0]['host_rss_GiB']:.1f} |" if s1 else
                f"| {r} | {d} | none (killed in step 1) | {pk:.2f} | {se[0]['host_rss_GiB']:.1f} |")
+  return out
+
+
+def probe_result(name):
+  """The RESULT line of a results/probe log (one JSON object)."""
+  for l in open(PROBE / name):
+    if l.startswith("RESULT "):
+      return json.loads(l.split(" ", 1)[1])
+  raise ValueError(f"no RESULT line in {name}")
+
+
+def probe_numbers():
+  """The memory ladder of the post's first figure (also used by post_figs.py and cover.py)."""
+  p1 = (PROBE / "p1_param_budget.txt").read_text()
+  fp32 = float(re.search(r"recipe actor fp32 \(text only\): ([\d.]+) GiB", p1).group(1))
+  fp32_adam = float(re.search(r"Adam m,v fp32: ([\d.]+) GiB", p1).group(1))
+  runs = [json.loads(l.split(" ", 1)[1]) for f in ("p4_r16_c1024.log", "p4b_c2048.log", "p4b_c11776.log")
+          for l in open(PROBE / f) if l.startswith(("RUN ", "RESULT "))]
+  res = next(r for r in runs if "after_lora_opt_GiB" in r)
+  naive_temps = {x["completion_len"]: float(re.search(r"\(([\d.]+)G\)", x["error"]).group(1)) for x in res["runs"]}
+  split = {r["C"]: r for r in runs if r.get("variant") == "split"}
+  split_run = {r["C"]: r for r in runs if r.get("variant") == "split_run"}
+  ev = jl(RAW / "e3ap_v2" / "events.jsonl")
+  peak = max(e["hbm_peak_GiB"] for e in ev if e["event"] == "step_end")
+  first = next(e for e in ev if e["event"] == "actor_loaded")["hbm_GiB"]
+  return dict(fp32=fp32, fp32_adam=fp32_adam, naive_in_use=res["after_lora_opt_GiB"],
+              naive_temp=naive_temps[11776], naive_temps=naive_temps, lora_params=res["lora_params"],
+              bf16_load=res["after_load_GiB"],
+              split_args=split[11776]["argument_GiB"], split_temp=split[11776]["temp_GiB"],
+              split_temp_2048=split[2048]["temp_GiB"],
+              split_s={c: st.median(r["step_s"][1:]) for c, r in split_run.items()},
+              peak=peak, weights=first)
+
+
+def memory():
+  m = probe_numbers()
+  p1 = (PROBE / "p1_param_budget.txt").read_text()
+  text_params = int(re.search(r"text-only params: ([\d,]+)", p1).group(1).replace(",", ""))
+  hbm = int(re.search(r"bytes_limit (\d+)", (PROBE / "p0_env.txt").read_text()).group(1)) / 2**30
+  host = re.search(r"Mem total (\d+) GiB", (PROBE / "p0_env.txt").read_text()).group(1)
+  f32 = probe_result("p2_fp32.log"); b16 = probe_result("p2_bf16.log")
+  ev = jl(RAW / "e3ap_v2" / "events.jsonl"); ev_c = jl(RAW / "e3a_v2" / "events.jsonl")
+  ready = [e["hbm_GiB"] for e in ev if e["event"] == "rl_engine_ready"]
+  ready_c = next(e["hbm_GiB"] for e in ev_c if e["event"] == "rl_engine_ready")
+  pk0 = next(e["hbm_peak_GiB"] for e in ev if e["event"] == "step_end" and e["step"] == 0)
+  pk0_c = next(e["hbm_peak_GiB"] for e in ev_c if e["event"] == "step_end" and e["step"] == 0)
+  kv = re.search(r"--v2_device_size_gib ([\d.]+)", (RAW / "e3ap_v2" / "switch_flags_step5.txt").read_text()).group(1)
+  nt = m["naive_temps"]; ss = m["split_s"]
+  rows = [
+    ("one v5e chip: HBM / host RAM", f"{hbm:.2f} GiB / {host} GiB", "results/probe/p0_env.txt"),
+    ("Gemma 4 E2B text-only parameters", f"{text_params:,} ({text_params / 1e9:.2f}B)", "results/probe/p1_param_budget.txt"),
+    ("recipe: fp32 weights / with Adam m, v", f"{m['fp32']:.2f} / {m['fp32_adam']:.2f} GiB (about {m['fp32_adam']:.0f})", "results/probe/p1_param_budget.txt"),
+    ("fp32 weights, load attempt: HBM peak when it ran out", f"{f32['hbm_peak_GiB']:.2f} of {f32['hbm_limit_GiB']:.2f} GiB",
+     "results/probe/p2_fp32.log"),
+    ("bf16 weights (frozen base), loaded", f"{b16['param_GiB']:.2f} GiB; two copies {2 * b16['param_GiB']:.1f} GiB",
+     "results/probe/p2_bf16.log"),
+    ("LoRA r16 adapter: parameters / with optimizer state", f"{m['lora_params']:,} ({m['lora_params'] / 1e6:.1f}M) / "
+     f"{m['naive_in_use'] - m['bf16_load']:.2f} GiB", "results/probe/p4_r16_c1024.log (after_load_GiB, after_lora_opt_GiB)"),
+    ("usual nnx.jit LoRA step: in use + XLA temporaries", f"{m['naive_in_use']:.2f} + {m['naive_temp']:.2f} = "
+     f"{m['naive_in_use'] + m['naive_temp']:.2f} GiB at 11,776 tokens (temporaries {min(nt.values()):.2f}-{max(nt.values()):.2f} "
+     f"over {min(nt):,}-{max(nt):,} tokens)", "results/probe/p4_r16_c1024.log"),
+    ("split step (frozen base as input): inputs + temporaries", f"{m['split_args']:.2f} + {m['split_temp_2048']:.2f} at 2,048 tokens, "
+     f"+ {m['split_temp']:.2f} at 11,776 = {m['split_args'] + m['split_temp']:.2f} GiB",
+     "results/probe/p4b_c2048.log, p4b_c11776.log"),
+    ("split step: seconds per sequence (median of warm calls)", f"{ss[2048]:.2f} s at 2,048, {ss[11776]:.2f} s at 11,776",
+     "results/probe/p4b_c2048.log, p4b_c11776.log (split_run)"),
+    ("main run: weights loaded / engine ready with its KV pool", f"{m['weights']:.2f} / {ready[0]:.2f} GiB ({kv} GiB KV pool; engine ready at "
+     f"{', '.join(f'{x:.2f}' for x in sorted(set(ready)))} GiB over all {len(ready)} process starts)",
+     "results/raw/e3ap_v2/events.jsonl (actor_loaded, rl_engine_ready), switch_flags_step5.txt"),
+    ("main run: HBM peak over 100 steps", f"{m['peak']:.2f} GiB", "results/raw/e3ap_v2/events.jsonl (step_end)"),
+    ("fp32 adapter master: extra HBM against the bf16 control", f"+{pk0 - pk0_c:.2f} GiB step-0 peak ({pk0:.2f} vs {pk0_c:.2f}); "
+     f"+{ready[0] - ready_c:.2f} GiB at engine ready", "results/raw/e3ap_v2, e3a_v2 events.jsonl"),
+  ]
+  out = ["### Memory: from the recipe to one chip (the post's memory figure)", "",
+         "| what | value | source |", "|---|---|---|"]
+  out += [f"| {a} | {b} | {c} |" for a, b, c in rows]
+  return out
+
+
+def lora_delta():
+  txt = (OUT / "e3a_lora_delta_5_10.txt").read_text()
+  g = lambda pat: float(re.search(pat, txt).group(1))
+  a = g(r"step 5: .*\|\|A\|\| ([\d.e+-]+)"); b5 = g(r"step 5: \|\|B\|\| ([\d.e+-]+)"); b10 = g(r"step 10: \|\|B\|\| ([\d.e+-]+)")
+  da = g(r"\|\|A_10 - A_5\|\| ([\d.e+-]+)"); db = g(r"\|\|B_10 - B_5\|\| ([\d.e+-]+)")
+  sp = 2.0 ** (math.floor(math.log2(1e-2)) - 7)  # bf16 keeps 8 significant bits
+  return ["### E3a (bf16 LoRA, lr 3e-6): how far the adapter moved between checkpoints 5 and 10", "",
+          "| what | value | source |", "|---|---|---|",
+          f"| global norm of LoRA A at step 5 | {a:.1f} | analysis/out/e3a_lora_delta_5_10.txt |",
+          f"| change of A, step 5 to 10 | {da:.4f} | analysis/out/e3a_lora_delta_5_10.txt |",
+          f"| change of B, step 5 to 10 (B starts at zero) | {db:.3f} (norm of B {b5:.3f} -> {b10:.3f}) | analysis/out/e3a_lora_delta_5_10.txt |",
+          f"| bf16 spacing next to 1e-2 | {sp:.1e} (about {sp:.0e}) | arithmetic (8 significant bits) |".replace("e-05", "e-5"),
+          "",
+          "The file is the output of `python analysis/lora_delta.py <E3a checkpoint dir> 5 10`. The E3a checkpoints",
+          "stayed on the author's machine and are not in the repo, so this row cannot be recomputed from a clone.",
+          "The post's \"entries of A around 1e-2\" is an order-of-magnitude estimate (docs/journal.md, 2026-12-04)."]
+
+
+def layouts():
+  txt = (OUT / "layouts.txt").read_text()
+  g = lambda pat: int(re.search(pat, txt).group(1))
+  made, ntrain, cov = g(r"generator makes: (\d+)"), g(r"among the (\d+) training"), g(r"training boards: (\d+)")
+  held, hdist, hboth = g(r"held-out boards: (\d+)"), g(r"distinct layouts (\d+)"), g(r"also in training: (\d+)")
+  return ["### Board layouts (analysis/out/layouts.txt, from analysis/layouts.py)", "",
+          f"layouts the board generator makes: {made}; training boards: {ntrain}, covering {cov} layouts; "
+          f"held-out boards: {held}, {hdist} distinct layouts, {hboth} of them also in training"]
+
+
+def learning_detail(rows):
+  dec = lambda key, a: mean(r[key] for r in rows if a <= r["step"] < a + 10)
+  w0, w3, w9 = 100 * dec("win", 0), 100 * dec("win", 30), 100 * dec("win", 90)
+  i0, i1 = dec("invalid", 0), dec("invalid", 10)
+  cfg = next(e for e in jl(RAW / "e3ap_v2" / "events.jsonl") if e["event"] == "config")
+  a = cfg.get("args", cfg)
+  return [f"learning rate: {a['learning_rate']:g}, {a['lr_decay']} decay from step {a['lr_decay_start']} to "
+          f"{a['lr_end']:g} (results/raw/e3ap_v2/events.jsonl, config)",
+          f"share of the steps 0-9 -> 90-99 gain reached by steps 30-39: {100 * (w3 - w0) / (w9 - w0):.0f}%; "
+          f"invalid strikes per game, steps 0-9 -> 10-19: {i0:.2f} -> {i1:.2f} ({100 * (i1 - i0) / i0:+.0f}%); "
+          f"game length, steps 0-9 -> 90-99: {dec('length', 0):.2f} -> {dec('length', 90):.2f}"]
+
+
+def failures():
+  cause = {
+    "pq_r1": ("killed by the host-RAM guard in step 1, at the xprof trace stop (host RAM ran out); step 0 is kept",
+              "docs/journal.md, b1 probes"),
+    "pq_r4": ("Colab runtime lost during step 0 (a Colab-side reclaim, not memory); no step finished",
+              "docs/inventory.md, docs/journal.md"),
+    "e1e_naive_latest_try2_host_oom": ("vLLM time-sharing attempt: host RAM ran out at the first switch to training "
+                                       "(vLLM weights parked on host next to the base); guard killed the trainer; "
+                                       "the vLLM path was dropped", "hostguard.log in the run dir, docs/journal.md"),
+    "spd_v2_c64_b8192": ("out of HBM in step 0: an 8,192-token prefill budget does not fit beside the 5 GiB KV pool "
+                         "and the shared weights; 4,096 is the largest that fits", "error.txt in the run dir"),
+  }
+  out = ["### Failed and dead-end runs (kept in results/raw)", "",
+         "| run | last step reached | crash text | cause | source |", "|---|---:|---|---|---|"]
+  for run, (why, src) in cause.items():
+    ev = jl(RAW / run / "events.jsonl")
+    done = [e["step"] for e in ev if e["event"] == "step_end"]
+    crash = next((e["error"] for e in ev if e["event"] == "crash"), "")
+    m = re.search(r"\(([\d.]+G)\) exceeds available HBM \(([\d.]+G)\)", crash)
+    crash = f"HLO temporaries {m.group(1)} > {m.group(2)}" if m else ("none" if not crash else crash.split(":")[0])
+    out.append(f"| {run} | {'step %d done' % max(done) if done else 'none done'} | {crash} | {why} | "
+               f"results/raw/{run}/events.jsonl; {src} |")
   return out
 
 
@@ -152,8 +302,9 @@ def write(block):
 
 
 if __name__ == "__main__":
-  a, _ = main_run(); c, _ = control(); e, _, _ = e5(); pr = probes()
-  block = "\n".join(a + [""] + c + [""] + e + [""] + pr)
+  a, rows = main_run(); c, _ = control(); e, _, _ = e5(); pr = probes()
+  parts = [memory(), lora_delta(), a + learning_detail(rows), c, layouts(), e, pr, failures()]
+  block = "\n\n".join("\n".join(p) for p in parts)
   print(block)
   if "--write" in sys.argv:
     write(block)

@@ -4,9 +4,7 @@
 
 Writes name.png and name-dark.png to docs/figures/ (and copies them to blog_img_dir if given).
 """
-import json
 import os
-import re
 import shutil
 import sys
 
@@ -17,26 +15,10 @@ import post_numbers as pn  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIG = os.path.join(ROOT, "docs", "figures")
-PROBE = os.path.join(ROOT, "results", "probe")
 HBM = 16_909_336_064 / 2**30  # results/probe/p0_env.txt
 
 
-def probe_numbers():
-  p1 = open(os.path.join(PROBE, "p1_param_budget.txt")).read()
-  fp32 = float(re.search(r"recipe actor fp32 \(text only\): ([\d.]+) GiB", p1).group(1))
-  fp32_adam = float(re.search(r"Adam m,v fp32: ([\d.]+) GiB", p1).group(1))
-  runs = [json.loads(l.split(" ", 1)[1]) for f in ("p4_r16_c1024.log", "p4b_c11776.log")
-          for l in open(os.path.join(PROBE, f)) if l.startswith(("RUN ", "RESULT "))]
-  res = next(r for r in runs if "after_lora_opt_GiB" in r)
-  naive_in_use = res["after_lora_opt_GiB"]
-  naive_temp = next(float(re.search(r"\(([\d.]+)G\)", x["error"]).group(1)) for x in res["runs"]
-                    if x["completion_len"] == 11776)
-  split = next(r for r in runs if r.get("variant") == "split" and r.get("C") == 11776)
-  ev = pn.jl(os.path.join(pn.RAW, "e3ap_v2", "events.jsonl"))
-  peak = max(e["hbm_peak_GiB"] for e in ev if e["event"] == "step_end")
-  first = next(e for e in ev if e["event"] == "actor_loaded")["hbm_GiB"]
-  return dict(fp32=fp32, fp32_adam=fp32_adam, naive_in_use=naive_in_use, naive_temp=naive_temp,
-              split_args=split["argument_GiB"], split_temp=split["temp_GiB"], peak=peak, weights=first)
+probe_numbers = pn.probe_numbers  # the memory ladder; cover.py reads it from here too
 
 
 def memory(size="blog"):

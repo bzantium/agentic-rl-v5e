@@ -3,8 +3,8 @@ name = "agentic-rl-v5e"
 version = "0.1.0"
 description = "Google's Tunix + Gemma 4 agentic RL recipe (Plane Strike) shrunk from a TPU v6e-8 to one v5e chip"
 requires-python = ">=3.11"
-# What analysis/ needs on a laptop. The workloads in bench/ may need more (a framework, an
-# accelerator image); say where they run in the README's Reproduce (or docs/guide.md), not here.
+# What analysis/ needs on a laptop. The trainer in rl/ runs on the Colab TPU runtime with the
+# stack that scripts/bootstrap_runtime.sh installs (README, Reproduce), not from here.
 dependencies = [
     "numpy>=2.0",
     "matplotlib>=3.9",

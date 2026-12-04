@@ -47,3 +47,22 @@
 | F3-1 | draft | text | low | body | Shared-weights and curve paragraphs number-heavy; alt text mismatched the cover | reader 3 | trimmed; alt fixed | done |
 | C1-1 | draft | text | high | body | Cover 'the whole recipe' overstates (LoRA, lr, patches) | checker | message: 'the same game and reward on the smallest TPU, and it still learns' | done |
 | C1-2 | draft | text | medium | body | 'single training run' hides resumes and smaller patches; lr decay after step 40 omitted; KV probe conditions; 'stopped' invalid strikes; RLOO baseline; step-time cause | checker | each sentence corrected to the material | done |
+| R1-1 | repo | publish | high | repo | analysis/out/e3a_lora_delta_5_10.txt line 1 was an orbax UserWarning carrying the author's home path... | workflow + skeptics / experiments review | see docs/reviews/R1 | done in tree; history rewrite of e6e9c93 waits for the owner |
+| R1-2 | repo | provenance | high | repo | "Every number, with the run it came from, is in the repo's results" was false: the memory ladder... | workflow + skeptics / experiments review | see docs/reviews/R1 | done |
+| R1-3 | repo | provenance | high | repo | The LoRA movement numbers (0.0016, 78.0, 0.019) have no raw file and no row | workflow + skeptics / experiments review | see docs/reviews/R1 | done (partly: not recomputable) |
+| R1-4 | repo | provenance | medium | repo | README bolded the KV page 16 -> 128 result (13.6 -> 11.1 ms) though the two probes differ in allocator... | workflow + skeptics / experiments review | see docs/reviews/R1 | done |
+| R1-5 | repo | readme | medium | repo | docs/results.md, results/README.md and analysis/summary.py were still template (placeholder headings,... | workflow + skeptics / experiments review | see docs/reviews/R1 | done |
+| R1-6 | repo | code | medium | repo | Template leftovers (bench/example.py, bench/harness.py, scripts/run_all.sh, analysis/summary.py,... | workflow + skeptics / experiments review | see docs/reviews/R1 | done; cover candidates left for the owner (cover choice) |
+| R1-7 | repo | code | medium | repo | Working notes (brief, plan, ledger, journal, reviews) and 26 queue_r3* scripts sit in the tree, no... | workflow + skeptics / experiments review | see docs/reviews/R1 | open (publish time) |
+| R1-8 | repo | provenance | low | repo | Failed runs not listed in docs/results.md (empty failures block) | workflow + skeptics / experiments review | see docs/reviews/R1 | done |
+| R1-9 | repo | reproduce | low | repo | Reproduce applies 0001-0008 without saying 0009 is left out | workflow + skeptics / experiments review | see docs/reviews/R1 | done |
+| R1-10 | repo | text | high | body | Post's page-size sentence said 32 games in flight instead of 64 (it was max_num_seqs) and dropped the... | workflow + skeptics / experiments review | see docs/reviews/R1 | done (post, before R1) |
+| R1-11 | repo | code | medium | repo | Same as R1-2 (post numbers not in results.md) | workflow + skeptics / experiments review | see docs/reviews/R1 | done |
+| R1-12 | repo | scope | medium | repo | brief.md and plan.md still describe the engine speed-up thread | workflow + skeptics / experiments review | see docs/reviews/R1 | done |
+| R1-13 | repo | text | low | repo | The 18% per-token figure is from one band and one warm step | workflow + skeptics / experiments review | see docs/reviews/R1 | done |
+| R1-14 | repo | text | low | body | The 32 held-out boards are 22 distinct layouts; the held-out mix looks easier than training for both models | workflow + skeptics / experiments review | see docs/reviews/R1 | open (post owner) |
+| R1-15 | repo | code | low | repo | results.md template scaffolding, no provenance table | workflow + skeptics / experiments review | see docs/reviews/R1 | done |
+| R1-16 | repo | text | low | repo | "engine took 14.07 GiB" said to come from a mid-generation reading of e1a_v2_small_b (13.80 at engine ready) | workflow + skeptics / experiments review | see docs/reviews/R1 | done (refuted) |
+| R1-17 | repo | scope | low | repo | Brief's promise still lists the decode windows' busy share | workflow + skeptics / experiments review | see docs/reviews/R1 | done |
+| R1-18 | repo | scope | low | repo | results.md rows that back no post sentence (pq_r1, pq_r3, template) | workflow + skeptics / experiments review | see docs/reviews/R1 | done |
+| R1-19 | repo | scope | low | repo | 54 scripts, many one-off queues | workflow + skeptics / experiments review | see docs/reviews/R1 | open (publish time) |

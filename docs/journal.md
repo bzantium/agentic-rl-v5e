@@ -1211,3 +1211,18 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
 - Next: experiments-stage review (repo/text gaps only, no runs), research-repo R round, cover
   candidate sheet with the new cover, preview themes, PR re-review, LinkedIn/X, Gate B.
 
+
+## 2026-12-05 Repo review R1 (research-repo, fix mode)
+
+- Two reviews (repo workflow with skeptics; experiments-stage review), 19 rows in
+  docs/reviews/R1/summary.md and the ledger.
+- docs/results.md now holds every number the post quotes: analysis/post_numbers.py adds the memory
+  ladder, LoRA delta, layouts, learning detail, E5 temperature and the failed runs, each row with
+  its source file; a Setup and provenance section replaces the template text.
+- Template leftovers removed (bench/, run_all.sh, summary.py, plots.py, template test); new CPU
+  test tests/test_post_numbers.py; rl/ tests skipped without JAX.
+- Home path stripped from analysis/out/e3a_lora_delta_5_10.txt; check_secrets.sh greps for
+  home paths. The path stays in history (e6e9c93) until the owner decides on a rewrite.
+- README: KV-page row removed, patch set 0001-0008 stated, Reproduce copies the switch flags.
+- brief and plan: engine speed-up thread closed. Moving state files to archive/ waits for the
+  owner's go-public decision.

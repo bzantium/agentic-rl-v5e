@@ -2,12 +2,13 @@
 
 ## Parked threads
 
-Cut from the post on 2026-12-05 (fresh-reader rounds); the numbers stay in docs/results.md:
-- Donation as an alternative to splitting the base out of the step (forward 17.5 GiB temps, 1.1 GiB donated).
-- Patch 0006: train micro-batches below one 8-game group (31 GiB of temporaries otherwise).
-- KV page size 128 vs 16: 13.6 to 11.1 ms per generated token at max_num_seqs 32; one warm step each, allocator setting differed. Worth a proper run at 64.
-- The recipe's published curve (~0.95 at step 100, read off its plot) against this run's 85.0% mean over steps 95-99.
-- Base model 28.1% held-out vs 9.4% in the Google post (32 games on other boards).
+Cut from the post on 2026-12-05 (fresh-reader rounds). Numbers the post still cites are in
+docs/results.md; these cut ones live in the file named on each line:
+- Donation as an alternative to splitting the base out of the step (forward 17.5 GiB temps, 1.1 GiB donated): results/probe/p4b_c2048.log (fwd) and results/raw/latest_probes/p2_p4b_c2048_results.txt (fwd_donate).
+- Patch 0006: train micro-batches below one 8-game group (31 GiB of temporaries otherwise): docs/journal.md (U12).
+- KV page size 128 vs 16: 13.6 to 11.1 ms per generated token, from the per-call fit in the 28-39 in-flight band only (2-5% apart in the other bands), one warm step each, max_num_seqs 32 against the main run's 64, and the allocator setting differed (pq_r1b with tcmalloc decommit, pq_r2 without): analysis/out/probe_calls.md (`python3 analysis/decode_overhead.py calls results/raw/pq_r1b results/raw/pq_r2`). Worth a proper run at 64.
+- The recipe's published curve (~0.95 at step 100, read off results/reference/recipe_sample_train_curves_5d03937.png) against this run's 85.0% mean over steps 95-99 (docs/results.md).
+- Base model 28.1% held-out (docs/results.md) vs 9.4% in the Google post (32 games on other boards).
 
 ## Working notes
 

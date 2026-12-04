@@ -13,12 +13,13 @@
   bf16 base, the frozen base kept out of the train step's outputs, one weight copy shared by trainer
   and rollout engine, an fp32 optimizer for the adapter), 100 steps take about 5 min each, the
   training win rate goes 23.0% -> 83.0%, and on 128 held-out games the base model wins 28.1% and the
-  step-100 adapter 91.4%. Engine work only where measured (KV page 16 -> 128 at equal load, decode
-  windows' TPU busy share). The published curve is one context line. Anything without data
+  step-100 adapter 91.4%. Engine work only where measured (KV page 16 -> 128 at equal load; later cut
+  from the post, kept in docs/notes.md). The published curve is one context line. Anything without data
   (docs/inventory.md) is left out. (Was, 2026-12-04: plus a fix-by-fix engine speed-up and E3a-opt.)
 - **Main question:** What has to give for an 8-chip agentic GRPO recipe to run end to end on one
-  16 GB v5e chip, does what is left still learn over 100 steps (held-out base vs adapter; the published curve as context), and how much
-  faster can Tunix's own engine be made on that chip without changing the results?
+  16 GB v5e chip, and does what is left still learn over 100 steps (held-out base vs adapter; the published curve as context)?
+  ~~and how much faster can Tunix's own engine be made on that chip without changing the results?~~
+  (struck 2026-12-05: no runs left for it)
 - **Prior work:**
   - [Google Developers Blog, 2026-11-19](https://developers.googleblog.com/multi-turn-agentic-reinforcement-learning-with-tunix-and-gemma-4-on-google-tpus/):
     the recipe, v6e-8, 9.4% -> ~95% win rate in 100 steps, no time or memory figures.
@@ -30,8 +31,9 @@
   - No report of agentic (multi-turn) RL on a 16 GB v5e chip found.
 - **What this post adds:** the first account of the recipe on one 16 GB chip: the memory budget
   wall by wall (with the HBM each change frees), the step time on that chip, the 100-step learning
-  curve against the published one, and a fix-by-fix account of where Tunix's vanilla_v2 decode
-  time goes on a v5e and what each result-preserving fix buys.
+  curve, and a held-out test of the step-100 adapter against the base model.
+  ~~a fix-by-fix account of where Tunix's vanilla_v2 decode time goes on a v5e and what each
+  result-preserving fix buys~~ (struck 2026-12-05: O1 partial, O2 and O3 never ran)
 - **Probe results:** (results/probe/)
   - P0 `p0_env.txt`, `p0_freeze.txt`: TPU v5 lite, 16,909,336,064 B (15.75 GiB) HBM, 24 vCPU,
     47 GB RAM, 23 GB /dev/shm, Python 3.13 system image; the recipe's exact versions install in a
@@ -93,7 +95,7 @@
   - H5 (dropped 2026-12-04: E3b removed by the user, the main run uses one shared weight copy with
     Tunix's engine, so there is no trainer <-> vLLM switch to measure). Was: the trainer <-> vLLM
     switch is the largest overhead the one-chip setup adds and most of it can be removed.
-  - H6: Result-preserving engine fixes (KV page size, max_num_seqs = concurrency, PLE on host with a
+  - H6 (not tested: no runs, owner 2026-12-05): Result-preserving engine fixes (KV page size, max_num_seqs = concurrency, PLE on host with a
     bigger KV pool and higher concurrency, shorter per-turn admission latency, no empty MIXED RPA
     kernels, host-side items) cut the warm step time by at least 15% against E3a' (about 310 s to
     at most 265 s), while E3a-opt's first 10 steps track E3a' steps 0-9 within noise: 10-step mean
@@ -102,18 +104,20 @@
     comes from analysis/decode_overhead.md: fixes 1-3 save about 2.6-6.2 of 17.3 ms per forward
     (15-36% of decode, rollout about 88% of a step), plus 3-4% of rollout from the turn latency;
     15% is the low end. (false if the cut is under 15% or a tracking bound fails)
-- **Structure:**
+- **Structure:** (the post as of 2026-12-05; the 2026-12-04 plan with a "Making the Tunix engine
+  fast" core section is gone)
 
-  | part | section | job | words |
-  |---|---|---|---:|
-  | opening | hook, the recipe, one chip, TL;DR | the question and the answer in numbers | 350 |
-  | baseline | The recipe asks for 52 GiB | budget table of the published run against 15.75 GiB (P1, P2) | 300 |
-  | wall 1 | A full fine-tune becomes LoRA | fp32 actor + Adam -> frozen bf16 base + LoRA; the learning-rate question in one paragraph | 400 |
-  | wall 2 | The frozen base was copied every step | the 17.5 GB of temporaries and the split-state fix (P4b), if Tunix's path has it too | 450 |
-  | wall 3 | One set of weights | trainer and Tunix's engine share the frozen bf16 base (LoRA in the forward, no merge, switch about 0 s; patches 0003/0009); a short "why not vLLM" paragraph with P3/P5 numbers (decode tok/s, 584 s cold / 388 s warm start, no LoRA mapping so a merge or a second copy) | 450 |
-  | wall 4 (core) | Making the Tunix engine fast | where a step's and a decode forward's time goes (decode overhead breakdown, xprof, M2/M3/M4); each result-preserving fix and what it buys (page size, max_num_seqs, PLE on host + KV + concurrency, per-turn admission latency, empty MIXED kernels, host items); E3a-opt step time before/after with the exactness check against E3a' (headline number) | 1,100 |
-  | payoff | Does it still learn | 100-step training curve against the published one; held-out base vs step-100 adapter, 128 games (E5) | 450 |
-  | ending | lessons, what's left, try it yourself / code link | 2-3 bold lessons | 300 |
+  | section | job |
+  |---|---|
+  | opening + TL;DR | the recipe on v6e-8, the question, the answer in numbers |
+  | A game, a recipe and 52 GiB | the game, GRPO's two phases, the recipe's fp32 budget against 15.75 GiB; memory figure |
+  | LoRA, and a copy of the model nobody asked for | frozen bf16 base + LoRA; nnx.jit copies the base; the split step |
+  | One set of weights for training and for playing | trainer and vanilla_v2 share one copy (patch 0003); 14.07 and 14.43 GiB |
+  | The adapter that did not move | bf16 A rounds its updates away; fp32 master; lr 3e-5 |
+  | From 23% to 83% in 100 steps | training curve, held-out test (E5) |
+  | Five minutes a step | warm step time, total hours |
+  | Look for the copy, share the weights, keep the optimizer in fp32 | three lessons, repo link |
+  | Further reading | links |
 
 - **One post or a series:** one post.
 - **Title candidates:** (Gate A: 1 chosen; voice "I")

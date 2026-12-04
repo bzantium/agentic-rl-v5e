@@ -19,11 +19,11 @@ TPU v5e-1.
 | training win rate, steps 0-9 -> 90-99 (64 games per step) | 23.0% -> **83.0%** |
 | held-out win rate, base -> step-100 adapter (128 games) | 28.1% -> **91.4%** |
 | warm step time, median (steps 6-99) | 306 s |
-| decode cost per token, KV page 16 -> 128 (32 games in flight) | 13.6 -> **11.1 ms** |
 
-One training run (not repeated), one warm step per page-size probe. Every number, with the run it
-came from, is in [docs/results.md](docs/results.md) (`python3 analysis/post_numbers.py`); what
-exists and what was planned but never measured is in [docs/inventory.md](docs/inventory.md).
+One training run (not repeated). Every number, with the file it came from, is in
+[docs/results.md](docs/results.md) (`python3 analysis/post_numbers.py`), along with the setup, the
+software versions and the failed and dead-end runs; what exists and what was planned but never
+measured is in [docs/inventory.md](docs/inventory.md).
 
 ## Reproduce
 
@@ -33,14 +33,16 @@ These are the commands the runs used, gathered here; they were not rerun end to 
 clone in this form.
 
 ```bash
-# 1. On your machine: Tunix main at 9fab907 with this repo's patches, as a tarball for the runtime.
+# 1. On your machine: Tunix main at 9fab907 with patches 0001-0008, as a tarball for the runtime.
+#    The recorded runs used exactly these; 0009 is only needed with --ple_host 1 (PLE-on-host probes).
 git clone https://github.com/bzantium/agentic-rl-v5e && cd agentic-rl-v5e
 git clone https://github.com/google/tunix ../tunix-v5e
 git -C ../tunix-v5e checkout -b v5e-fixes 9fab9073 && git -C ../tunix-v5e am "$PWD"/patches/tunix/000[1-8]-*.patch
 mkdir -p .cache && git -C ../tunix-v5e archive --format=tar.gz -o "$PWD/.cache/tunix-v5e.tar.gz" v5e-fixes
 # 2. Copy to the runtime: results/probe/p0_install_latest.sh, scripts/bootstrap_runtime.sh,
 #    scripts/hostguard.sh, scripts/hostmon.sh and .cache/tunix-v5e.tar.gz into /content/rl/probe/,
-#    and rl/* into /content/rl/v5e/ (scripts/colab_put.sh does this through the runtime proxy).
+#    rl/* and results/raw/e3ap_v2/switch_flags_step5.txt into /content/rl/v5e/
+#    (scripts/colab_put.sh copies a file through the runtime proxy).
 # 3. On the runtime: venv with the latest releases, patched Tunix, the recipe at 5d03937, the model.
 bash /content/rl/probe/bootstrap_runtime.sh
 # 4. The training run (E3a'): the flags of results/raw/e3ap_v2, from scripts/e3ap_resume_c.sh.
@@ -50,9 +52,9 @@ env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libtcmalloc.so.4 T=86400 bash /content/
   --fp32_master 1 --learning_rate 3e-5 --lr_end 3e-6 \
   --rollout_engine vanilla_v2 --v2_max_num_seqs 64 --v2_num_scheduler_steps 8 \
   --free_shm 1 --batch_size 8 --num_generations 8 --train_micro_batch_splits 8 \
-  $(cat results/raw/e3ap_v2/switch_flags_step5.txt)   # copy this file to the runtime first
+  $(cat /content/rl/v5e/switch_flags_step5.txt)   # KV pool, concurrency, prefill budget, padding cut
 # 5. Back on your machine, with the run's logs in results/raw/<run>: numbers and figures.
-python3 analysis/post_numbers.py
+python3 analysis/post_numbers.py --write   # rewrites the AUTO:post block of docs/results.md
 uv run python analysis/post_figs.py
 ```
 
@@ -60,6 +62,12 @@ The held-out evaluation is the same command with `--eval_only 1` on step 0 (base
 100 checkpoint (`--resume 1`); see scripts/e5_then_queues_b.sh. Steps 0-4 of the recorded run used
 the default padding (the `--train_completion_bucket 2048` cut in switch_flags_step5.txt started at
 step 5).
+
+## Development
+
+`uv sync --group dev && uv run pytest -q` runs the CPU check that `analysis/post_numbers.py`
+reproduces docs/results.md from the committed files. The tests of `rl/` need the runtime's JAX and
+Tunix stack (step 3) and are skipped without it.
 
 ## Known issues
 
