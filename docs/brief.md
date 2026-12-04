@@ -155,3 +155,9 @@
 - Where vanilla_v2 can't be used as is, fix it as small commits on a local Tunix branch pinned to
   main @ 9fab907 (`../tunix-v5e`, branch `v5e-fixes`), with an upstream entry, repro and test
   per fix, written to become a PR; nothing pushed or filed. Report if it needs more than about 3 h.
+
+- **Decision log (2026-12-04):** bf16 LoRA does not train (E3a, kept as control); E3a' = fp32 LoRA
+  master + fp32 Adam, LoRA lr 3e-5. Step-20 gate: MA(win, 10-19) >= MA(0-9) + 5 points; if not,
+  restart from step 0 at LoRA lr 1e-4 (E3a-lr), E3a' as the lr control. E3b and the speed probes
+  (M1, R1-R4) follow the run that continues.
+

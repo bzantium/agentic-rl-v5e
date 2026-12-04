@@ -808,3 +808,8 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   M3 kernel bench (page 16/64/128, empty MIXED call) and M2 engine bench (seqs 4/16/32 x page
   16/128 x max_num_seqs 64/32) run between rollout probes when scripts are ready; M4 host timing
   via an rl-side wrapper. Winner (lowest warm step, same algorithm) becomes E3b's config.
+- User decision (07:40) for the step-20 gate: if MA(win, steps 10-19) < 28 %, option A: stop
+  E3a' at its step-20 checkpoint (kept, mirrored) and restart from step 0 with LoRA lr 1e-4
+  (cosine to 1e-5), same seed and config, fp32 master on (scripts/e3al_start.sh, run e3al_v2);
+  E3a' at 3e-5 becomes the lr control; watch entropy for collapse. If the gate passes, E3a'
+  continues unchanged. The post-E3a' probe queue (M1, R1-R4) runs after whichever run ends.
