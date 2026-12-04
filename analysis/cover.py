@@ -91,6 +91,90 @@ def board():
   return fig
 
 
+def chip_map():
+  """One chip's HBM as a treemap at true area: the frozen weights, the rollout engine, and the
+  sliver that learns."""
+  m = pf.probe_numbers(); hbm = pf.HBM
+  ev = pn.jl(os.path.join(pn.RAW, "e3ap_v2", "events.jsonl"))
+  before = next(e for e in ev if e["event"] == "before_rl_engine")["hbm_GiB"]
+  ready = next(e for e in ev if e["event"] == "rl_engine_ready")["hbm_GiB"]
+  weights, engine, lora = m["weights"], ready - before, 0.14  # 0.14: adapter + Adam state (inventory)
+  work = m["peak"] - weights - engine - lora
+  free = hbm - m["peak"]
+  fig, ax, s = pk.cover_canvas("ink")
+  x0, y0, W, H, g = 8, 16, 144, 58, 1.0
+  def tile(x, y, w, h, color, edge=None, dash=False):
+    ax.add_patch(FancyBboxPatch((x + g / 2, y + g / 2), w - g, h - g, boxstyle="round,pad=0,rounding_size=1.2",
+                                facecolor=color, edgecolor=edge or "none", lw=1.3 if edge else 0,
+                                ls=(0, (3, 2)) if dash else "-", zorder=2))
+  area = W * H / hbm  # units^2 per GiB
+  ww = weights * area / H
+  tile(x0, y0, ww, H, pk.shade(s.line, 0.15))
+  pk.cover_label(ax, s, x0 + 4, y0 + H - 6, f"frozen Gemma 4 weights, {weights:.2f} GiB", size=12, color=s.ink)
+  rest_w = W - ww
+  eh = engine * area / rest_w
+  tile(x0 + ww, y0 + H - eh, rest_w, eh, pk.shade(s.line, -0.05))
+  pk.cover_label(ax, s, x0 + ww + 4, y0 + H - 6, f"rollout engine, {engine:.2f}", size=12, color=s.ink)
+  low = H - eh  # what is left below the engine: working memory, the adapter, the headroom
+  fw = free * area / low
+  tile(x0 + W - fw, y0, fw, low, "none", edge=s.ink2, dash=True)
+  pk.cover_label(ax, s, x0 + W - 3, y0 + low / 2, f"free, {free:.2f}", size=10, color=s.ink2, ha="right", va="center")
+  lw_ = lora * area / low
+  wk = work * area / low
+  tile(x0 + ww, y0, wk, low, pk.shade(s.line, -0.2))
+  tile(x0 + ww + wk, y0, max(lw_, 1.6), low, s.accent)
+  pk.cover_message(ax, s, 10, 84, f"the part that learns: {lora:.2f} of {hbm:.2f} GiB", size=17)
+  ax_ = x0 + ww + wk + max(lw_, 1.6) / 2
+  ax.plot([ax_, ax_], [y0 - 0.2, y0 - 3.5], color=s.accent, lw=1.2, zorder=3)
+  pk.cover_label(ax, s, ax_, y0 - 7.5, f"LoRA adapter + Adam, {lora:.2f}", size=11, color=s.accent, ha="center", va="center")
+  return fig
+
+
+def copies():
+  """Three copies of the weights the recipe would hold, two removed."""
+  fig, ax, s = pk.cover_canvas("night", glow=(80, 40))
+  w, h, gap = 38, 50, 9
+  xs = [80 - 1.5 * w - gap + k * (w + gap) for k in range(3)]
+  names = ["the trainer's copy", "the step's output", "the engine's copy"]
+  for k, (x, name) in enumerate(zip(xs, names)):
+    kept = k == 0
+    ax.add_patch(FancyBboxPatch((x, 18), w, h, boxstyle="round,pad=0,rounding_size=2",
+                                facecolor=s.accent if kept else "none", edgecolor="none" if kept else s.ink2,
+                                lw=1.6, ls="-" if kept else (0, (4, 3)), zorder=2))
+    for r in range(9):  # the layers of the model, as rows
+      ax.add_patch(Rectangle((x + 4, 22 + r * 5), w - 8, 3, facecolor=pk.shade(s.accent, -0.25) if kept else "none",
+                             edgecolor="none" if kept else s.line, lw=1.0, zorder=3))
+    pk.cover_label(ax, s, x + w / 2, 12, name, size=11, color=s.ink if kept else s.ink2, ha="center")
+    pk.cover_label(ax, s, x + w / 2, 70.5, "8.66 GiB" if kept else "removed", size=10, ha="center",
+                   color=s.ink if kept else s.ink2)
+  pk.cover_message(ax, s, 10, 83, "three copies of the weights, one kept", size=17)
+  return fig
+
+
+def games():
+  """128 held-out games before and after training, one square per game."""
+  _, res, _ = pn.e5()
+  kb, n, _, _ = res["e5_base"]; kf, _, _, _ = res["e5_final"]
+  fig, ax, s = pk.cover_canvas("paper")
+  cols, rows, c = 16, 8, 4.2
+  for k_, (x0, label, won) in enumerate([(10, "base model", kb), (82.8, "after 100 steps", kf)]):
+    for i in range(n):
+      cx, cy = x0 + (i % cols) * c, 24 + (rows - 1 - i // cols) * c
+      on = i < won
+      ax.add_patch(FancyBboxPatch((cx + 0.35, cy + 0.35), c - 0.7, c - 0.7, boxstyle="round,pad=0,rounding_size=0.6",
+                                  facecolor=(s.accent if k_ else s.ink2) if on else "none",
+                                  edgecolor="none" if on else s.line, lw=0.9, zorder=2))
+    pk.cover_label(ax, s, x0, 16, f"{label}: {won} of {n} won", size=12, color=s.ink)
+  pk.cover_message(ax, s, 10, 80, "the same 128 held-out games, before and after", size=17)
+  return fig
+
+
+if __name__ == "__main__" and "--v2" in sys.argv:
+  paths = [pk.save_cover(f(), os.path.join(FIG, f"cover_{f.__name__}.png")) for f in (chip_map, copies, games)]
+  print("wrote", pk.contact_sheet(paths, os.path.join(FIG, "covers_v2.png"), title=TITLE))
+  sys.exit(0)
+
+
 if __name__ == "__main__":
   paths = [pk.save_cover(f(), os.path.join(FIG, f"cover_{f.__name__}.png")) for f in (ruler, chips, board)]
   print("wrote", pk.contact_sheet(paths, os.path.join(FIG, "covers.png"), title=TITLE))
