@@ -665,3 +665,23 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
     ~6e-5), so A's updates round to zero; B started at 0 and moves while its entries are tiny
     (q B mean |b| 8.8e-6), and will stall once they pass ~4e-4. The recipe kept the actor in fp32
     for exactly this reason ("bf16 would round lr~1e-6 Adam updates away"); the LoRA port lost it.
+- Correction to the bf16 decision: the base stays bf16 (HBM), but the LoRA adapter's optimizer
+  path must be fp32. bf16 LoRA (qwix gives LoRA the base dtype) does not train at lr 3e-6 (U13).
+  Fix: `rl/fp32_master.py` (`--fp32_master 1`): an fp32 copy of the LoRA params and fp32 Adam
+  moments in the optimizer state; each update runs AdamW on the fp32 copy and writes
+  round_bf16(copy) into the model through an fp32 step, so the model, the forward and the shared
+  vanilla_v2 rollout keep exactly their bf16 dtypes (no mixed dtypes reach the rollout kernels).
+  Extra optimizer state ~0.2 GiB. tests/fp32_master_test.py (runtime CPU, Tunix rl Trainer, toy
+  bf16 model + qwix LoRA): plain AdamW at 3e-6 for 20 steps changes 0.2% of A entries; with the
+  wrapper the fp32 A moves ~lr per step (4.6e-5 after 20), the model equals round(master) exactly,
+  params and forward stay bf16, and a checkpoint restores the fp32 copy and Adam moments exactly
+  with the next step identical. The rl/events.py hook `install_train_metrics` writes one
+  `train_metrics` event per update (loss, grad_norm before clipping, pg_loss, pg_clipfrac,
+  entropy, log-ratio stats, lr, ||dA||, ||dB|| of the fp32 step).
+- User decision (04:42): stop E3a, keep it as the "bf16 LoRA doesn't learn" control, start E3a'.
+  E3a killed by PID at 04:43 after 11 steps (0-10; checkpoints 5 and 10 kept, mirrored). E3a'
+  (`e3ap_v2`) started 04:43:56: as E3a plus `--fp32_master 1 --learning_rate 3e-5` (lr_end scaled
+  the same, 3e-6; the decay does not start within 100 updates either way), same seed 42 and
+  boards. The short chip probe is the run's first steps: the model stays bf16, so the rollout's
+  dtypes are unchanged and the only new chip-side quantity is the optimizer state; early check
+  after 3 steps: clipfrac > 0 and ||dA|| clearly non-zero, else report before continuing.

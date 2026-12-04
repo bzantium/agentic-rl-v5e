@@ -72,6 +72,10 @@ arg_parser.add_argument("--mesh", type=int, default=1, help="fsdp size; the reci
 arg_parser.add_argument("--actor_dtype", default="bf16", choices=["bf16", "fp32"])
 arg_parser.add_argument("--lora_rank", type=int, default=16, help="0 = full fine-tune (the recipe).")
 arg_parser.add_argument("--lora_alpha", type=float, default=32.0)
+arg_parser.add_argument("--fp32_master", type=int, default=0,
+                        help="1: keep an fp32 copy of the trained (LoRA) params and fp32 Adam state "
+                        "in the optimizer (rl/fp32_master.py); the model stays bf16. Without it a "
+                        "bf16 adapter's A matrices do not move at lr ~1e-6 (bf16 rounding).")
 arg_parser.add_argument("--rollout_engine", default="vllm", choices=["vllm", "vanilla", "vanilla_v2"],
                         help="vanilla_v2: Tunix's native engine (continuous batching, paged KV); with the "
                              "v5e-fixes branch a LoRA actor on one chip shares its weights with it "
@@ -323,6 +327,9 @@ optimizer = optax.chain(
     optax.clip_by_global_norm(args.max_grad_norm),
     optax.adamw(learning_rate=make_learning_rate(), b1=args.b1, b2=args.b2, weight_decay=0.0),
 )
+if args.fp32_master:
+  import fp32_master  # pylint: disable=g-import-not-at-top
+  optimizer = fp32_master.with_fp32_master(optimizer)
 
 rollout_config = base_rollout.RolloutConfig(
     max_prompt_length=args.max_prompt_length,
@@ -539,11 +546,12 @@ elif rl_engine.global_steps > 0:
 absl_logging.info("Starting training from global step %d", rl_engine.global_steps)
 t0 = time.time()
 events.instrument_step_end(rl_engine, learner)  # shared weights: no sync_weights marks a step's end
+events.install_train_metrics(rl_engine)  # loss, grad_norm, clipfrac, entropy, ||dA||, ||dB|| per update
 if args.stop_after_steps:
   events.stop_after(rl_engine, args.stop_after_steps)
 if args.stop_rule:
   events.install_stop_rule(rl_engine, GAMES_PATH, TRAIN_SEED_OFFSET, args.batch_size,
-                          args.batch_size * args.num_generations)
+                           args.batch_size * args.num_generations)
 try:
   learner.train(train_dataset, eval_dataset=eval_dataset if args.eval_every > 0 else None)
 except BaseException as e:  # keep the failure as data

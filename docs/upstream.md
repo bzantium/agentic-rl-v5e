@@ -279,3 +279,27 @@ Nothing pushed or filed.
 - **vLLM init with `load_format=dummy` on host RAM:** the recipe's random-weight vLLM init was
   OOM-killed on a 47 GB host (run `e1b_lora_vllm_randinit_hostoom`); to check how much host RAM
   the dummy init takes and whether it is expected.
+
+## U13. qwix / Tunix: a bf16 base model silently gets a bf16 LoRA adapter that does not train at RL learning rates
+
+- **Project:** qwix 0.1.10 (`qwix/_src/providers/lora.py`, `_get_or_create_lora_params`: the LoRA
+  dtype is the adapted param's dtype), used by Tunix main @ 9fab907 through
+  `qwix.apply_lora_to_model`; `PeftTrainer` then builds AdamW over those params as they are.
+- **Observed:** E3a (Gemma 4 E2B, bf16 base, LoRA r16, AdamW lr 3e-6, 11 steps): LoRA params and
+  Adam moments are bfloat16. An Adam step is ~lr per element, while LoRA A's entries are ~1e-2,
+  where bf16's spacing is ~6e-5, so A's updates round to zero: ||A10 - A5|| = 0.0016 against
+  ||A|| = 78.0; B (initialized at 0) moves only while its entries stay tiny. Training metrics
+  match: clipfrac 0.0 every step, entropy flat at 0.31-0.32, grad_norm 0.007-0.018, policy ratio
+  never away from 1, and no learning (win rate MA10 21.6%, step 0 alone 25%). Nothing warns.
+  Repro: `tests/fp32_master_test.py` (CPU, toy model): 20 AdamW steps at lr 3e-6 change 0.2% of a
+  bf16 adapter's A entries.
+- **Expected:** LoRA params (and the optimizer state) in fp32 by default, or a `param_dtype`
+  option on `LoraProvider`, or at least a warning when the adapter would be bf16; Tunix could keep
+  fp32 master weights for bf16 LoRA params.
+- **Workaround here (not an upstream change):** `rl/fp32_master.py` wraps the optimizer to keep an
+  fp32 copy of the trained params and fp32 Adam moments in the optimizer state, and writes
+  round_bf16(fp32 copy) back to the model, so the forward and the vanilla_v2 rollout that shares the
+  actor's arrays keep their bf16 dtypes. Tested on CPU through Tunix's rl Trainer, including
+  checkpoint save and restore (`tests/fp32_master_test.py`).
+- **Status:** candidate issue (qwix: default LoRA params to fp32 or add `param_dtype`; Tunix: warn
+  or keep fp32 masters). Not filed.

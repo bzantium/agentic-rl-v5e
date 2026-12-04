@@ -5,6 +5,7 @@ Every line has the wall time `t`, seconds since start `s`, the global step, HBM 
 each phase in a step is logged, plus the end of each weight sync.
 """
 import collections
+import numpy as np
 import json
 import os, threading, time
 import jax
@@ -173,6 +174,33 @@ class Events:
         ev._step_done()
       return out
     rl_engine.buffer_metrics_async = wrapped
+
+  def install_train_metrics(self, rl_engine):
+    """One `train_metrics` event per optimizer update: loss and every scalar the trainer logs
+    (grad_norm before clipping, pg_loss, pg_clipfrac, entropy, log-ratio stats, lr), plus the
+    norms of the last fp32 LoRA step when the optimizer is fp32_master's."""
+    trainer = rl_engine.actor_trainer
+    fn = trainer._log_metrics  # pylint: disable=protected-access
+    ev = self
+
+    def wrapped(loss, step=None, additional_metrics=None, **k):
+      out = fn(loss, step=step, additional_metrics=additional_metrics, **k)
+      try:
+        rec = {"train_step": None if step is None else int(step), "loss": float(np.asarray(loss))}
+        for name, v in (additional_metrics or {}).items():
+          a = np.asarray(v)
+          if a.size == 1:
+            rec[name.replace("/", "_")] = float(a)
+        try:
+          import fp32_master  # pylint: disable=g-import-not-at-top
+          rec.update(fp32_master.update_norms(trainer.optimizer) or {})
+        except Exception:  # pylint: disable=broad-except
+          pass
+        ev.log("train_metrics", **rec)
+      except Exception as e:  # pylint: disable=broad-except
+        ev.log("train_metrics_error", error=f"{type(e).__name__}: {e}"[:300])
+      return out
+    trainer._log_metrics = wrapped  # pylint: disable=protected-access
 
   def _step_done(self):
     self.step += 1
