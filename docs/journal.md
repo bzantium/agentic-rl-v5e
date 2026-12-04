@@ -1005,3 +1005,14 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   and tok_per_busy_s per gen call and global_step_time_s per step, for E3a' and every probe; the
   reference setup publishes no step time, throughput or memory figures, so that comparison is by
   configuration only.
+- Runtime lost (14:43 UTC): agrl-v5e-a7 returned NOT_FOUND to execute_code at ~14:43:55 and to
+  get_runtime; list_runtimes empty. Last calls: get_runtime 14:40:44, execute_code 14:37:50 (both
+  fine; keepalive cadence kept). Created 2026-12-03 14:41 UTC, so it lived ~24 h 02 min: most
+  likely the Pro lifetime cap, not idle reclaim. E3a' was in step 95 (26 of 64 games). Local
+  mirror: games.jsonl steps 0-94 complete + 95 partial; ckpt 90 complete (params + optimizer,
+  300 MB); ckpt 95 optimizer state only (params not yet mirrored, incomplete); ckpts 5-85, the
+  kept ckpt 60 and the compile-cache mirror. E5, probes and benches had not started. Asked main
+  how to proceed (re-request a v5e-1 and resume from ckpt 90, or end at 90); no create_runtime
+  until then. E3a' steps 90-94: win 85.9, 78.1, 90.6, 90.6, 75.0 % (MA 84.1 %).
+- analysis/e5_eval.py: E5 summary (Wilson 95% intervals, game length, invalid/repeats, per-board
+  paired view, eval-seed range check); tested on synthetic data.
