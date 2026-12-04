@@ -535,3 +535,7 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   for the knee where histories stop fitting; main-run setting = fastest warm step of all. Queue
   r3t's bash killed by PID at 00:50 (its b8192 trainer left running); queue r3u: host tier
   (`spd_v2_c64_host10`), `spd_v2_c32_b4096`, `spd_v2_c48_b4096`, then the PLE bench and vLLM retry.
+- `spd_v2_c64_b8192`: out of HBM at 800 s into step 0, in a rollout model call: "the total memory
+  required for HLO temporaries (16.37G) exceeds available HBM (15.75G)". An 8,192-token step
+  does not fit beside the 5 GiB pool and the shared weights; 4,096 is the largest budget here.
+  Error text in results/raw/spd_v2_c64_b8192/error.txt.

@@ -1,0 +1,1 @@
+RESOURCE_EXHAUSTED: Ran out of memory on HBM, the total memory required for HLO temporaries (16.37G) exceeds available HBM (15.75G). HLO module: jit__model_step_fn.
