@@ -1016,3 +1016,22 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   until then. E3a' steps 90-94: win 85.9, 78.1, 90.6, 90.6, 75.0 % (MA 84.1 %).
 - analysis/e5_eval.py: E5 summary (Wilson 95% intervals, game length, invalid/repeats, per-board
   paired view, eval-seed range check); tested on synthetic data.
+- Rebuild on runtimes/agrl-v5e-b1 (coordinator: option (a)). list_runtimes empty, create_runtime
+  v5e-1 at 14:44 (two DEADLINE_EXCEEDED retries of the same requestId), granted 14:46:48 UTC in
+  us-west4 (24 h mark 2026-12-05 14:46, 22 h warning 12:46). Keepalive from 14:47 (session
+  keepalive-rl2). colab.env points at b1; colab_pull/ckpt_pull re-read it each pass and mirror to
+  .cache/runs_mirror/agrl-v5e-b1 (a7 mirror kept as the record of steps 0-94). ckpt_pull now loops
+  every 120 s (resume-work.sh updated) so a new checkpoint is local within ~5 min.
+  scripts/rebuild_runtime.sh: TUNIX_REF (E3a' ran Tunix e3917fff = patches up to 0008; 0009 only
+  for the probes, staged as probe/rl_cluster.py from c2a7f2ed) and an `e3ap CK` mode that stages
+  e3ap_v2 with only ckpt 90 and the queue files. scripts/split_by_step.py cut games/events/gen_calls/
+  kv_stats at step 90; the rows of steps 90-95 (346 games, 59 events) are kept in the a7 mirror
+  as pre_loss_*_steps90plus.jsonl; the curve uses the rerun. Local ckpt 95 (params never mirrored)
+  renamed 95_incomplete_params_missing. Checks on b1: ckpt 90 md5 identical (18 files); the venv's
+  Tunix .py tree hashes to e2ab5a36..., the same as e3917fff locally. Trainer = rl/ at HEAD, which
+  differs from the 09:40 one only by the --eval_only path (git diff 3721e3d..HEAD). Compile cache
+  not uploaded (the mirror predates patches 0007/0008, so its keys miss); expect ~20 min of
+  compiles on the first steps.
+  scripts/b1_queue.sh (started 14:58:37): E3a' --resume 1 from ckpt 90 with the resume_c flags ->
+  E5 base/final with the guards -> probes -> benches; refuses a stage that would end past 23 h of
+  age, logs "WARN 22h"; B1_HOLD stops it. Locally .cache/wait.sh prints the b1 age and the warning.
