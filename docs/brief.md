@@ -164,4 +164,18 @@
   to --num_steps or the lr schedule mid-run: 3e-5 constant to step 39, cosine to 3e-6 by step
   100). E3b (vLLM) is a fixed 50-step run, same seed, config and lr schedule otherwise, compared
   against E3a' steps 0-49; it starts only on the user's go-ahead after the probe and bench results.
+  Superseded (09:40 UTC): E3a' trains the full 100 steps regardless of the stop rule (the running
+  process is not restarted; if the rule fires, resume from its checkpoint with --stop_rule 0, all
+  else identical, scripts/e3ap_resume_c.sh). E3b is dropped (no vLLM training run). After step 100:
+  E5 (step-100 adapter vs base, 128 held-out games), then the probe and bench queues.
+  Direction (09:45 UTC): after E5, the main remaining work, and the post's second half in place of
+  the vLLM comparison, is making Tunix's vanilla_v2 path fast: (1) probes M1, R1-R4 and benches M3,
+  M2, M4, per-fix breakdown reported before any patch (gate); (2) result-preserving fixes in order
+  of expected gain (KV page size, max_num_seqs = concurrency, PLE on host + bigger KV pool + higher
+  concurrency, the ~0.6 s per-turn admission latency of the 1-step pipeline, skipping empty MIXED
+  RPA kernels on decode-only steps, host-side items from M4), each a local Tunix patch with a CPU
+  test and a docs/upstream.md PR-candidate entry; (3) E3a-opt, 10 steps from step 0 with the
+  fixes, same seed and config, step time before/after and an exactness check against E3a'.
+  Result-changing options (int8 rollout, a turn token cap, async rollout) only with the user's
+  approval.
 

@@ -17,12 +17,15 @@ Revised after plan review P1 (docs/reviews/P1, ledger P1-1..11).
 | E1v | superseded (user, 2026-12-03): the legacy `vanilla` engine (tunix/rl/rollout/vanilla_rollout.py) is out of the study, not in the post or the comparison table. Its logs stay in `results/raw/` as a superseded note (about 116 tok/s at 24 in flight, 8x8 step stopped in rollout) | none | repo note | - | - | - | 0 | 0 | superseded |
 | E1A | (A) Tunix's engine with vLLM's patterns: `vanilla_v2` (tunix/experimental/generate: continuous batching, paged KV pool, scheduler; its model runner already accepts LoRA-only updates, model_runner.py:510-521) with one shared copy. Tunix main puts LoRA actors on `WeightPlacement.SEPARATE` for vanilla_v2 (rl_cluster.py:337-343: `or sft_utils.is_lora_enabled(actor)`), i.e. a second model copy, which can't fit on one chip. Lift it: rollout built on the actor's own module (frozen base arrays shared), LoRA applied in the forward (no merge), `sync_weights` sends LoRA params only; requires a train step that never rewrites the frozen base (jit over split (trainable, frozen) states, frozen as input only; donation would delete the arrays the runner holds) | section 5's choice: Tunix's engine made fast vs vLLM given one copy | body | T1, T4 | first in the queue (user, 2026-12-03): (1) P6, vanilla_v2 as is on a Tunix-built model, no LoRA and LoRA r16, concurrency 24/64, for tok/s and HBM; (2) one shared copy with LoRA; (3) a full 8x8 step. Concurrency 16/24/64, KV pool sized for the concurrency; timebox about 3 h of work, fixes go as small commits on the local Tunix branch `v5e-fixes` (docs/upstream.md), not monkeypatches; report if making it run needs more than about 3 h of changes | rollout tok/s at 16/24/64, HBM split, host RSS, switch s (should be about 0), full step s; upstream PR candidate if small | 1 | 1.5 | open |
 | E1f | full-parameter bf16 update of the decoder layers (PLE and token embeddings frozen) with Adafactor or bf16 Adam states: does it fit | one paragraph in "A full fine-tune becomes LoRA" (or a user decision if it fits and learns) | body | T1 | trainer only first (P4b-style step at 12.3k tokens), then with the time-sharing scheme; if it fits, 3 steps of learning signal against LoRA | HBM by component (weights, grads, optimizer states, temporaries) | 1 | 1 | open |
-| E6 | H5: trainer <-> vLLM switching time per step, and what each change cuts | core of "Trainer and vLLM take turns", headline number | body | T4 | the fitted config; switch broken into sleep/offload, wake/re-init, KV allocation, weight transfer and LoRA merge, recompilation, host<->HBM copies; changes one at a time: vLLM sleep levels if supported on TPU, warm compiled graphs and persistent compile cache, in-place weight update instead of reload, frozen base resident with only merged deltas swapped, pinned host memory, overlapped transfers | seconds per switch component per step, before and after each change | 3 steps per config | 3 | open |
+| E6 | dropped with E3b (user, 2026-12-04): no trainer <-> vLLM switching in the main run (vanilla_v2 shares one weight copy, switch about 0 s) | | | | | | | 0 | dropped |
 | E2 | H3: where a step's time goes; concurrency against the KV pool | "Minutes per step" | body | T2 | fitted config, the recipe's 8 boards x 8 games, 2 steps at the recipe's `max_concurrency` 24 and 2 at the largest that fits the KV pool (P3: 64 is fastest); a 20/28-request decode check for the padding dip (P1-8) | seconds per step split into rollout, log-probs, train, host moves, weight sync; generated tok/s | 2 steps per setting | 1 | open |
 | E4 | LoRA learning rate (the published command uses 2e-6 for a full fine-tune; script default 3e-6) | one sentence in "A full fine-tune becomes LoRA" | repo | T3 | 3 steps each at 2e-6 and 2e-5 (r16, alpha 32), 8 boards x 8 games so the update count matches E3 | per-update policy movement: clip fraction (epsilon 0.003/0.005), mean abs logp change, LoRA update norm; pick the rate whose clip fraction is nonzero and below about 0.2; not win rate (too noisy in 3 steps) | 1 each | 1 | open |
 | E3a | H4a, H4b: does the shrunk recipe still learn, at what pace, with Tunix's native engine `vanilla_v2` (A, one shared copy) | "Does it still learn", TL;DR | body | T3 | fitted config (all bf16, no fp32 masters), the recipe's hyperparameters except LoRA and E4's lr, 8x8 games per step, LoRA + optimizer checkpoint every 5 steps copied off the runtime for resume; 100 steps; same config, seed, LoRA settings and data order as E3b | train win rate, game length, invalid and repeated strikes per step; step time; clip fraction and grad norm | 1 run | from E1A's step time | open |
-| E3b | the same with vLLM (B: naive (e), or e2/f if they win on full step time) | same, side by side with E3a | body | T3 | as E3a; the faster of E3a/E3b runs first (user, round 3) | as E3a | 1 run | from (e2)/(f) step time | open |
-| E5 | H4c: held-out base vs final, for both E3a and E3b | TL;DR numbers, "Does it still learn" | body | T3 | the recipe's eval boards (seed offset 10,000,000), 32 boards x 4 games, temperature 0.7, base model and the final LoRA, same boards | win rate with 95% binomial intervals, game length (recipe baseline 9.4% on 32 games, 22.44 strikes) | 128 games each | 1 | open |
+| E3b | removed (user, 2026-12-04 09:40): no vLLM training run | | | | | | | 0 | dropped |
+| E5 | H4c: held-out base vs E3a' final (step 100) adapter | TL;DR numbers, "Does it still learn" | body | T3 | the recipe's eval boards (seed offset 10,000,000), 32 boards x 4 games, temperature 0.7, base model and the step-100 LoRA, same boards; vanilla_v2 engine (the training engine, LoRA in the forward, no merge, no second stack to start) unless vLLM is clearly cheaper | win rate with 95% binomial intervals, game length (recipe baseline 9.4% on 32 games, 22.44 strikes) | 128 games each | 1 | next after E3a' step 100 |
+| O1 | where a vanilla_v2 decode forward's time goes, and what each flag-level fix buys | second half: "Making Tunix's engine fast" | body | T5 | after E5: rollout probes M1 (E3a' config + clean xprof), R1 max_num_seqs 32, R2 + page 128, R3 + PLE on host + 9 GiB KV + c48, R4 c64 (2 steps each, seed 42, scripts/post_e3ap_probes.sh); then M3 RPA kernel bench, M2 engine bench, M4 host timing (scripts/post_e3ap_benches.sh) | warm step s, rollout s, ms per forward at 28-39 in flight, per-turn latency, device busy fraction and per-op split (xprof_decode.py, decode_overhead.py), host ms per engine step | 1 each | 3 | queued (held until E5) |
+| O2 | result-preserving engine fixes, in order of expected gain: KV page size; max_num_seqs = concurrency; PLE on host + bigger KV pool + higher concurrency; the ~0.6 s per-turn admission latency of the engine's 1-step pipeline (engine.py:289-305); skip empty MIXED RPA kernels on decode-only steps; host-side items M4 shows | second half | body | T5 | gate: O1's per-fix breakdown reported to the user first; each fix a local Tunix patch on v5e-fixes with a CPU test and a docs/upstream.md PR-candidate entry (nothing filed); measured with the O1 probe setup | warm step s and ms per forward before/after each fix | 1 per fix | 4-6 | after O1 + user gate |
+| O3 | E3a-opt: do the fixes keep the results? | second half, closing | body | T5 | E3a' config + the fixes that won, same seed, 10 steps from step 0 | step time before/after; win rate, invalid/repeats, loss, entropy per step against E3a' steps 0-9 (exactness check) | 1 | 1 | after O2 |
 | C1 | rollout/trainer mismatch over the run | how-it-was-measured note | repo | T1 | sampler IS ratios and per-token logp difference at steps 1, 10 and the last, from E3 logs | mean and p99 abs logp difference | from E3 logs | 0 | open |
 
 ## Compute estimate
@@ -40,7 +43,8 @@ start (vLLM warm-up) costs 6.5-10 min.
 | latest-stack port and probe reruns | 2 |
 | E2 | 1 |
 | E4 | 1 |
-| E3a + E3b (100 steps each; replaced by measured step times before start) | 2 x 7 to 14 |
+| E3a' (100 steps at ~5.5 min measured; E3b dropped) | 9 |
+| O1 probes + benches, O2 fixes, O3 E3a-opt | 9 to 11 |
 | E5 | 1 |
 | subtotal | 16 |
 | follow-ups and restarts (about 30%) | 5 |
@@ -49,33 +53,25 @@ start (vLLM warm-up) costs 6.5-10 min.
 Gate A: no unit cap (Colab as long as it allows). E3 aims for the full 100 steps (about 12-16 h);
 E1f and E6 add about 4 h. Units are journaled at the assumed rate.
 
-## Engine comparison table (vanilla_v2 vs vLLM; user request, round 3, narrowed 2026-12-03)
+## Engine comparison (cut, user 2026-12-04 09:40)
 
-One row per rung, filled from its events.jsonl, hostguard.log and stdout:
-
-| rung (vanilla_v2 one shared copy; vLLM naive (e), e2, f) | KV capacity allocated (tokens) and how sized | concurrency | rollout tok/s at it | HBM weights / KV / other (GiB) | host RSS trainer / EngineCore (GB) | switch s per step | full step s |
-|---|---|---|---|---|---|---|---|
-
-Only Tunix's current native engine (`vanilla_v2`, tunix/experimental/generate) and vLLM are
-compared; the legacy `vanilla` engine is out (user, 2026-12-03). Main-run engine = the fastest full
-step that fits (user, round 3).
-The post separates the KV pool (a sizing choice: vLLM's pool from `gpu_memory_utilization`, buying
-concurrency; vanilla_v2's paged pool from `rollout_vanilla_v2_hbm_utilization`, the same rule
-as vLLM's) from fixed overhead (vLLM's
-process, its warm-up compile workers and load path in host RAM, compile time at start).
-Startup (P5): cold vs warm persistent compile cache, the shape set cut to what the run uses, 16 vs
-4 compile workers (time against host RAM low point).
+E3b is dropped, so there is no vLLM-vs-vanilla_v2 training comparison. The post keeps at most a
+short note on vLLM (P3 decode tok/s, P5 start-up 584 s cold / 388 s warm, the missing LoRA mapping
+that forces a merge or a second copy) explaining why the run uses Tunix's own engine, or cuts it.
+The rows measured so far stay in the journal and the repo.
 
 ## E3 stopping rule (user, 2026-12-03; fixed before E3 starts, not tuned after seeing curves)
 
 - Minimum 30 steps. After that, stop when the 10-step moving average of training win rate has
   risen less than 2 points over the last 15 steps, or when it reaches 90%. Hard cap 100 steps.
-- The second engine's run (of E3a/E3b) goes to the same step count as the first one's stop, so the
-  curves compare at equal steps, unless it meets the rule earlier with a clear gap.
-- E5 (held-out, 128 games) runs on the final checkpoint of each.
+- Superseded for E3a' (user, 2026-12-04 09:40): E3a' trains the full 100 steps. If the rule fires
+  earlier, the run resumes at once from the checkpoint it saved with --stop_rule 0 and every other
+  flag identical (scripts/e3ap_resume_c.sh); the step where it fired is reported as the rule's
+  answer. No second engine's run.
+- E5 (held-out, 128 games) runs on the step-100 checkpoint.
 - In the post, the comparison with the published curve is at the steps reached.
 
-## E3a/E3b eval (user, 2026-12-03)
+## E3a/E3b eval (user, 2026-12-03; E3b dropped 2026-12-04, E5 engine see the E5 row)
 
 In-training eval off (eval interval above the step count; the split eval step stays installed).
 Held-out numbers come from offline eval of saved checkpoints with vLLM alone on the chip (LoRA

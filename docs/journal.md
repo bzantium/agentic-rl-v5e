@@ -853,3 +853,12 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   untouched: 3e-5 to step 39, cosine to 3e-6 by 100). E3b (vLLM) = fixed 50 steps, same seed /
   config / lr schedule, compared against E3a' steps 0-49; go-ahead from the user after the probes
   and benches. (brief.md decision log updated.)
+- User decisions (09:40, 09:45; supersede 09:37): E3a' to the full 100 steps regardless of the stop
+  rule; E3b dropped; after step 100, E5 then the probe/bench queues; the post's second half becomes
+  making vanilla_v2 fast (O1 probes/benches -> gate -> O2 patches -> O3 E3a-opt 10 steps). Done:
+  `runs/POST_E3AP_HOLD` set 09:38 (both queues exit untouched when E3a' exits, before installing
+  0009 or any trainer); scripts/e3ap_resume_c.sh armed 09:39 (on a `stop_rule_exit`, resumes from
+  the saved checkpoint with --stop_rule 0, flags of switch_flags_step5.txt, no --xprof_at; refuses
+  if the md5 of Tunix's *.py + v5e/*.py + run.sh differs from the 09:39 baseline
+  b004ead9...). plan.md: E3b/E6 dropped, E5 on the step-100 adapter (vanilla_v2), rows O1-O3,
+  engine comparison cut to a note; brief.md decision log updated.
