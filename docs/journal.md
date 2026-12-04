@@ -748,3 +748,9 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   costs ~1,360 s for the same reason); the first use of each train bucket (up to 6) compiles too.
   One-time: later processes on the same sources hit the cache. Lesson: a mid-run switch that
   patches Tunix sources costs a stop, a resume and a full recompile (~20 min), not 5 min.
+- Decision (coordinator, 06:27): switch10 cancelled (watcher stopped by PID, gate files removed).
+  Each Tunix source patch invalidates the compile cache, so a mid-run switch costs ~70-80 min
+  without training against 30-60 s per step saved. E3a' stays on c32 b4096 + padding cut to its
+  end (one config from step 5 on). The PLE-on-host (0007 + 0009) c48/c64 probes and the clean
+  xprof run after E3a' ends, before E3b; the winner becomes E3b's rollout config, with a 2-step
+  timing check of both configs so the E3a'/E3b comparison stays fair.
