@@ -838,3 +838,14 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   E3a' to exit, installs 0009 + the trainer, then runs M1, R1, R2, R3 (page = faster of R1/R2),
   R4 as pq_* run dirs (T=3600 each); `touch runs/POST_E3AP_HOLD` stops it before the next probe.
   M2/M3/M4 bench scripts do not exist yet.
+- M2/M3/M4 scripts (09:17): probes/m3_rpa_bench.py (Tokamax RPA through Tunix's paged_attention at
+  Gemma shapes, page 16/64/128 x table rows 64/32, decode-32-at-3,300 / one-page / empty calls,
+  per-call time from a jitted fori_loop at N=10 vs 60; CPU-tested through the JAX path),
+  probes/m2_engine_bench.py (engine alone, LoRA r16, 5 GiB KV, distinct ~3,300-token prompts, EOS
+  hidden; ms per forward = (t(G=1024) - t(G=256)) / 768 at 4/16/32 seqs; one process per page x
+  max_num_seqs; not runnable on CPU), rl/host_timing.py + --host_timing N (M4: class-level wrappers
+  on LLMEngine step / schedule / prepare / execute / consume with the device_get wait split out,
+  `between` steps and engine-thread GC pauses, a host_timing event every N engine steps; CPU test
+  tests/host_timing_test.py). scripts/post_e3ap_benches.sh (started 09:17) waits for the probe
+  queue to end, then M3, M2 (16/64, 16/32, 128/32, 128/64), M4 (pq_m4: M1 config + --host_timing
+  200). The trainer with --host_timing is staged as probe/train_v5e_m4.py and installed only then.

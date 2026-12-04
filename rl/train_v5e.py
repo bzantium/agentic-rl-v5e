@@ -83,6 +83,9 @@ arg_parser.add_argument("--train_completion_bucket", type=int, default=0,
 arg_parser.add_argument("--xprof_at", default="",
                         help="STEP:DELAY_S:DUR_S: an xprof trace of DUR_S seconds, DELAY_S seconds after step "
                         "STEP starts (rollout comes first in a step), into run_dir/xprof.")
+arg_parser.add_argument("--host_timing", type=int, default=0,
+                        help="> 0: log host time per vanilla_v2 engine step (rl/host_timing.py, M4) every "
+                        "this many engine steps; wraps engine methods, no Tunix source edit.")
 arg_parser.add_argument("--ple_host", type=int, default=0,
                         help="1: per-layer-input embedding table (4.38 GiB) in pinned host memory, rows "
                         "copied to the chip per token (Tunix patch 0007); frees that HBM for the KV pool.")
@@ -506,6 +509,9 @@ if args.donate_model:
 if args.rollout_engine == "vanilla_v2":
   import engine_stats
   engine_stats.install(events)  # kv_stats.jsonl: prefill/decode/prefix-hit tokens, preemptions, KV pages
+  if args.host_timing:
+    import host_timing
+    host_timing.install(events, every=args.host_timing)
 events.log("before_rl_engine")
 rl_engine = rl_engine_lib.RLEngine(
     actor=actor, reference=reference, tokenizer=tokenizer, cluster_config=cluster_config)
