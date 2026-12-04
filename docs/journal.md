@@ -876,3 +876,12 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   game. ||dA|| = ||dB|| 0.022-0.024, entropy 0.290-0.302, grad_norm 0.003-0.006 (0.0134 at step 38,
   train 19.7 s that step). Step time 309-347 s (mean ~325). Stop rule at n=39: ma10 64.4 % vs 49.4 %
   15 steps ago, no stop. Host avail 12.4 GiB. Cosine lr decay starts at step 40; step 100 ~15:25 UTC.
+- E5 prepared (10:00): --eval_only 1 in train_v5e.py (no training; the learner's own eval path,
+  _orchestrator_producer over the eval boards, without the train producer and the eval loss pass;
+  games to games.jsonl as split eval; not testable on CPU, first real use is e5_base). Engine:
+  vanilla_v2 (training engine, LoRA in the forward, no merge, no vLLM start-up). Base = the
+  zero-initialised LoRA (B = 0, so the base model's outputs). scripts/e5_then_queues.sh (started
+  10:00) waits for E3a' to end with ckpt 100 committed, installs probe/train_v5e_e5.py, runs e5_base
+  and e5_final (ckpt 100 copied, --resume 1), 32 boards x 4 games, temperature 0.7, E3a' rollout
+  config; then clears POST_E3AP_HOLD and starts the probe queue and the bench queue. `touch
+  runs/E5_HOLD` stops it. v5e/ stays untouched until then (resume_c's source check).

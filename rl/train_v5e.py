@@ -83,6 +83,11 @@ arg_parser.add_argument("--train_completion_bucket", type=int, default=0,
 arg_parser.add_argument("--xprof_at", default="",
                         help="STEP:DELAY_S:DUR_S: an xprof trace of DUR_S seconds, DELAY_S seconds after step "
                         "STEP starts (rollout comes first in a step), into run_dir/xprof.")
+arg_parser.add_argument("--eval_only", type=int, default=0,
+                        help="1: no training; play the held-out boards (--num_eval_boards x --num_generations "
+                        "games, seed offset 10,000,000) once with the current adapter (the restored one with "
+                        "--resume 1, or the zero-initialised LoRA = the base model), log them to games.jsonl "
+                        "as split eval, and exit (E5). Same rollout path as the in-training eval.")
 arg_parser.add_argument("--host_timing", type=int, default=0,
                         help="> 0: log host time per vanilla_v2 engine step (rl/host_timing.py, M4) every "
                         "this many engine steps; wraps engine methods, no Tunix source edit.")
@@ -608,6 +613,34 @@ if args.stop_after_steps:
 if args.stop_rule:
   events.install_stop_rule(rl_engine, GAMES_PATH, TRAIN_SEED_OFFSET, args.batch_size,
                            args.batch_size * args.num_generations)
+if args.eval_only:
+  import asyncio  # pylint: disable=g-import-not-at-top
+  def _eval_only():
+    # As the learner's in-training eval (agentic_rl_learner.py, "Evaluation Logic"), without the
+    # train producer running beside it and without the loss pass over the eval groups.
+    prompts = list(learner._create_micro_batch_iterator(iter(eval_dataset), 1))
+    orchestrator = learner._build_orchestrator()
+    async def run():
+      n = 0
+      async for batch in learner._orchestrator_producer(
+          orchestrator, prompts, num_generations=learner._num_generations()):
+        n += len(batch) if hasattr(batch, "__len__") else 1
+      return n
+    t = time.time()
+    events.log("eval_only_start", boards=args.num_eval_boards, games_per_board=args.num_generations,
+               resumed_step=int(rl_engine.global_steps))
+    n = asyncio.run_coroutine_threadsafe(run(), learner.loop).result()
+    events.log("eval_only_end", batches=int(n), dur_s=round(time.time() - t, 1))
+  try:
+    _eval_only()
+  except BaseException as e:  # keep the failure as data
+    events.log("crash", error=f"{type(e).__name__}: {str(e)[:2000]}")
+    import traceback
+    traceback.print_exc()
+    sys.stdout.flush(); sys.stderr.flush()
+    os._exit(1)
+  sys.stdout.flush()
+  os._exit(0)
 try:
   learner.train(train_dataset, eval_dataset=eval_dataset if args.eval_every > 0 else None)
 except BaseException as e:  # keep the failure as data
