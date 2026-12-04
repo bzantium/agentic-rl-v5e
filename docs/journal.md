@@ -1108,3 +1108,11 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   (pq_m1's warm step was 397 s); RSS 26.8 GB at step 0's end, 30.1 GB after the xprof stop
   (+3.3 GB), min avail 14.9 GiB. The first queue then skipped R3/R4 on the hold as planned; its
   bench script exited on the hold (18:56:38). _b started pq_r1b at 18:56:41.
+- pq_r1b (R1 rerun with the TCMALLOC variables; confirmed in /proc/<pid>/environ, libtcmalloc
+  4.5.16 mapped) done at 19:32: step 0 1,461 s, warm step 1 426 s. RSS against pq_r1 (no env, same
+  config): end of rollout 18.66 vs 24.96 GB, start of update 22.38 vs 31.99 GB, end of step 0
+  26.44 vs 34.84 GB (avail 18.6 vs 10.2 GiB). The xprof stop added nothing (26.73 GB, 3 s). The
+  variables return the compile memory. Warm step 1 so far: M1 397 s (seqs 64, page 16), R1b 426 s
+  (seqs 32, page 16), R2 273 s (seqs 32, page 128). One step each; game lengths differ, so this is
+  not yet a per-fix number (decode_overhead/xprof analysis next). _b chose page 128 for R3/R4;
+  pq_r3 started 19:32:26.
