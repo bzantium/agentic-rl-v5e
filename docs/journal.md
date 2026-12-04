@@ -813,3 +813,8 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   (cosine to 1e-5), same seed and config, fp32 master on (scripts/e3al_start.sh, run e3al_v2);
   E3a' at 3e-5 becomes the lr control; watch entropy for collapse. If the gate passes, E3a'
   continues unchanged. The post-E3a' probe queue (M1, R1-R4) runs after whichever run ends.
+- Step-20 gate (08:08): PASS regardless of step 19. Win steps 10-18: 31.2, 37.5, 32.8, 45.3, 31.2,
+  37.5, 42.2, 37.5, 67.2 % (sum 3.63 > 2.80 needed for MA(10-19) >= 28 %); MA over 9 steps 40.3 %
+  vs MA(0-9) 23.0 %. Invalid strikes per game 0.00-0.33 (recipe smoothed ~0.15 at step 20), repeats
+  0.08-0.47. On track with or ahead of the recipe (smoothed ~0.27-0.39 at steps 10-20). E3a'
+  continues unchanged; option A (e3al_start.sh) not used. Step times steps 10-19: 327-466 s.
