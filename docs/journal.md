@@ -600,3 +600,17 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   completion length (p4b split_run at 2,048 / 6,144 / 12,032), P5 small-shape cold; each skipped
   past 03:00 UTC. If the runtime is still here at 03:00 the 12 h cap does not apply here, and r3y
   starts E3a on this runtime with the pick rule's flags (via e3a_start.sh).
+- spd_v2_c48_b4096 (02:03-02:34): step 0 1,332.1 s, step 1 476.7 s (rollout 350 + training 128),
+  HBM peak 14.25 GiB, live KV peak 15,818 of 18,204. Slower than c32 (404-407 s) and c64+host10
+  (414 s): at 48 in flight the 5 GiB pool still evicts the games' prefixes between turns (live
+  15.8k leaves ~2.4k pages of cache for 48 histories), so the re-prefill comes back. The knee is
+  at or below 32; E3a stays at c32, 4,096 tokens (403.8 s).
+- PLE-on-host bench, first try (02:34-02:35, results/raw/ple_host_bench.jsonl): table on the chip
+  0.21-1.30 ms for 8-12,544 rows; numpy gather on the host + device_put 0.23 ms (8 rows), 2.8 ms
+  (512), 13.3 ms (2,048), 72.4 ms (12,544), all exact. The two in-jit variants failed on jax
+  0.11.2: `inject` with "Sublane slicing size must be multiple of element packing factor" (one
+  bf16 row cannot be sliced on the host; two bf16 share a 32-bit sublane) and `host_gather` because
+  compute_on is now `compute_on(f, compute_type=..., out_memory_spaces=...)`. Fixed in the probe
+  (uint32 view of the table, rows bitcast back on the chip; new compute_on call) and rerun as
+  ple_host_bench2 by queue r3z, which replaced r3y (killed by PID during P5 cold16, the probe left
+  to finish) and keeps the rest of r3y's order and the 03:00 E3a rule.

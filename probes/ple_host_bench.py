@@ -59,8 +59,11 @@ for n in NS:
   log(method="device", n=n, ms=round(s * 1e3, 3))
 table_dev.delete()
 
-# inject: pinned host table, per-row dynamic_slice + transfer inside jit
-table_host = jax.device_put(table_np, host_sh)
+# inject: pinned host table, per-row dynamic_slice + transfer inside jit. A single bf16 row cannot
+# be sliced on the TPU host side ("sublane slicing size must be multiple of element packing
+# factor"), so the table is viewed as uint32 pairs and the rows are bitcast back on the device.
+table_u32 = table_np.view(np.uint32)  # [V, D/2]
+table_host = jax.device_put(table_u32, host_sh)
 
 
 def gather_inject(t, idx):
@@ -70,7 +73,8 @@ def gather_inject(t, idx):
     row = jax.lax.dynamic_slice_in_dim(t, idx[k], 1, axis=0)
     row = jax.device_put(row, rep.with_memory_kind("device"))
     return jax.lax.dynamic_update_slice_in_dim(acc, row, k, axis=0)
-  return jax.lax.fori_loop(0, n, body, jnp.zeros((n, D), t.dtype))
+  out = jax.lax.fori_loop(0, n, body, jnp.zeros((n, D // 2), t.dtype))
+  return jax.lax.bitcast_convert_type(out, jnp.bfloat16).reshape(n, D)
 
 
 try:
@@ -83,14 +87,19 @@ try:
 except Exception as e:  # pylint: disable=broad-except
   log(method="inject", error=f"{type(e).__name__}: {str(e)[:600]}")
 
-# host_gather: one gather on the host inside jit, then one transfer of all rows
+# host_gather: one gather on the host inside jit, then one transfer of all rows. jax 0.11 takes
+# compute_on as a function wrapper with the output memory space spelled out.
 try:
   from jax.experimental.compute_on import compute_on
 
+  def host_take(t, idx):
+    return jnp.take(t, idx, axis=0)
+
   def gather_host(t, idx):
-    with compute_on("device_host"):
-      rows = t[idx]
-    return jax.device_put(rows, rep.with_memory_kind("device"))
+    rows = compute_on(host_take, compute_type="device_host",
+                      out_memory_spaces=jax.memory.Space.Host)(t, idx)
+    rows = jax.device_put(rows, rep.with_memory_kind("device"))
+    return jax.lax.bitcast_convert_type(rows, jnp.bfloat16).reshape(idx.shape[0], D)
 
   f = jax.jit(gather_host, in_shardings=(host_sh, rep.with_memory_kind("pinned_host")),
               out_shardings=rep)

@@ -1,0 +1,13 @@
+{"event": "table_ready", "gib": 4.38, "jax": "0.11.2"}
+{"method": "device", "n": 8, "ms": 0.224}
+{"method": "device", "n": 64, "ms": 0.208}
+{"method": "device", "n": 512, "ms": 0.262}
+{"method": "device", "n": 2048, "ms": 0.461}
+{"method": "device", "n": 12544, "ms": 1.304}
+{"method": "inject", "error": "JaxRuntimeError: INTERNAL: Sublane slicing size must be multiple of element packing factor.\n\t\n\nError encountered while compiling %dynamic-slice-start = ((bf16[262144,8960]{1,0:T(8,128)(2,1)S(5)}, s32[]{:T(128)}, s32[]{:T(128)}), bf16[1,8960]{1,0:T(2,128)(2,1)}, u32[]{:S(2)}) dynamic-slice-start(%get-tuple-element.116, %select_n.14, %constant.12..sunk.2), dynamic_slice_sizes={1,8960}, metadata={op_name=\"jit(gather_inject)/while/body/eval_jaxpr/dynamic_slice\" stack_frame_id=7}, backend_config={\"flag_configs\":[],\"scoped_memory_configs\":[],\"indices_config\":{\"index_known_bits\":[{\"zeroes\":\"4294705152\",\"ones\":\"0\",\"bi"}
+{"method": "host_gather", "error": "TypeError: compute_on() missing 2 required keyword-only arguments: 'compute_type' and 'out_memory_spaces'"}
+{"method": "numpy", "n": 8, "ms": 0.233, "exact": true}
+{"method": "numpy", "n": 64, "ms": 0.568, "exact": true}
+{"method": "numpy", "n": 512, "ms": 2.803, "exact": true}
+{"method": "numpy", "n": 2048, "ms": 13.333, "exact": true}
+{"method": "numpy", "n": 12544, "ms": 72.439, "exact": true}
