@@ -633,3 +633,11 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   1.998 s (about 0.16 ms per token, near-linear); peak HBM 9.47 GiB at every length, temporaries
   3.24 / 3.91 / 4.81 GiB; compile 46-49 s per length. So E3a's ~130 s training phase is mostly
   the token count, not compile or HBM.
+- P5 cold16_small (02:59-03:08): only the shapes E3a-sized runs use (max_num_seqs 32, 2,048
+  batched tokens), empty cache: init 498.1 s against 635.2 s for the full shape set (-22%).
+- E3a started on agrl-v5e-a7 at 03:08 UTC (runtime alive past 03:00, so the 12 h cap did not hit
+  here): `e3a_v2`, vanilla_v2, c32, 4,096 batched tokens, 5 GiB KV, 8 scheduler steps, prefix
+  cache on + flush, batch 8 x 8 games, micro-batch splits 8, seed 42, stop rule on, eval off,
+  checkpoint every 5 steps (mirrored). RL engine ready 03:09; step 0 rollout began then. Expected:
+  step 0 ~1,330 s (compiles), then ~404 s per step: 30 steps (first stop-rule check) ~03:10 +
+  3.6 h = ~06:45 UTC; 100 steps ~12.4 h = ~15:30 UTC.
