@@ -978,3 +978,9 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   0.0036-0.011. Step time 256-301 s (mean ~274) except step 63, 1,407 s (stop at 63, resume and
   recompile). Bookkeeping: stop_rule's n counts completed steps (n=k reports step k-1) and
   lora_update_norms' train_step is step+1; gate.py step numbers are the game steps.
+- E3a' steps 70-79 (13:27): win 81.2, 98.4, 75.0, 78.1, 70.3, 70.3, 70.3, 79.7, 87.5, 71.9 %;
+  MA(70-79) 78.3 % (+6.1 over 60-69, after +0.5 and +1.9: the plateau at ~72 % did not hold);
+  MA(60-79) 75.2 % (proposal A's reference). Invalid 0.00-0.05, repeats 0.00-0.16. ||dA||
+  0.021-0.023, ||dB|| 0.023-0.025, entropy 0.265 -> 0.247, grad_norm 0.0033-0.011. Step time
+  213-316 s (70-78 mean ~262). Host avail 16.1 GiB. (Checked: train_metrics' train_step = step,
+  lora_update_norms' train_step = step+1.)
