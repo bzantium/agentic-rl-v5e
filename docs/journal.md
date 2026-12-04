@@ -1151,3 +1151,12 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   up or nearly so, which would also explain the reclaim. The balance can't be read through the
   API, so whether ~5 h of v5e-1 (about 25 units at an assumed 5 units/h, plus margin) fits is not
   known. No runtime created; reported to the coordinator.
+- Local (b), within the WSL limits: analysis/xprof_stream.py stream-parses a trace.json.gz (RSS
+  about 20 MB, MemAvailable stayed above 3.7 GB). Outputs in analysis/out/pq_r{2,3}.xprof.txt. Both
+  3 s windows sit inside decode: TPU busy 100.0% (R2) and 98.6% (R3, one 37 ms gap), so the host
+  is not starving the chip there. jit__decode_loop_fn takes 81.4 ms per call (R2, seqs 32) and 95.6 ms
+  (R3, seqs 48). The ragged paged-attention decode kernels (rpad-*-p128) take 21% (R2) and 23% (R3)
+  of the op time, which double-counts ops nested in the while loop. decode_overhead.py calls gives
+  ms/token in the busiest band: M1 17.8 (seqs 64, page 16), R1b 13.6, R2 11.1 (both seqs 32, at 28-39
+  calls in flight), and R3 13.5 (40-55 calls in flight). At the same band and seqs, page 128 against
+  page 16 is 11.1 against 13.6 ms/token. M1 not parsed, per the coordinator.

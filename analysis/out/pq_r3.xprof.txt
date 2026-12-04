@@ -1,0 +1,77 @@
+trace .cache/runs_mirror/agrl-v5e-b1/pq_r3/xprof/plugins/profile/2026_12_04_19_59_28/0c5e3a89e867.trace.json.gz | 892629 events | processes: ['/device:TPU:0', '/host:CPU']
+
+window 3025.7 ms, 194 module runs, TPU busy 98.6%; gaps between runs: n=193 sum=41.3 ms p50=0.00 ms p90=0.01 ms max=37.17 ms
+
+XLA modules (count, total ms, mean ms):
+     24    2294.4   95.600  jit__decode_loop_fn(16063284625274695754)
+      8     371.2   46.395  jit__model_step_fn(1027039862329934804)
+      6     171.7   28.624  jit__model_step_fn(16621770086943456551)
+      5      72.4   14.490  jit__model_step_fn(16050764824784825231)
+      3      58.9   19.637  jit__model_step_fn(2671412067094380867)
+      1      15.7   15.704  jit__model_step_fn(18280831428381929746)
+     39       0.0    0.001  jit_log2(2339850860657120409)
+     39       0.0    0.001  jit_ceil(5969505647540420549)
+     23       0.0    0.001  jit__stack_steps(17541941073188864817)
+     23       0.0    0.001  jit__stack_steps(13293008276421077998)
+      8       0.0    0.001  jit_jit_scatter_last_column(16628259141631703446)
+      5       0.0    0.001  jit_jit_scatter_last_column(15482161200766064124)
+      6       0.0    0.001  jit_jit_scatter_last_column(12195849216202640408)
+      3       0.0    0.001  jit_jit_scatter_last_column(6672559549943413486)
+      1       0.0    0.001  jit_jit_scatter_last_column(2914001162656669179)
+
+XLA ops: 5238.6 ms total. By family:
+     2287.1 ms  43.7%  while
+     1275.8 ms  24.4%  fusion
+      905.5 ms  17.3%  rpad-snh-p128-b8-q1-k
+      284.7 ms   5.4%  rpad-snh-p128-b8-q1-k512-sw
+      234.5 ms   4.5%  copy/transfer
+       46.4 ms   0.9%  rpam-snh-p128-b2-q128-k
+       43.0 ms   0.8%  dynamic-slice-done
+       34.0 ms   0.6%  slice-done
+       32.2 ms   0.6%  rpam-snh-p128-b2-q128-k512-sw
+       30.5 ms   0.6%  rpa_metadata_schedule
+       21.1 ms   0.4%  convert_element_type
+       11.4 ms   0.2%  dynamic_update_slice
+Top ops:
+     2190.2 ms  41.8%  while.30
+      171.6 ms   3.3%  fusion.8982
+      114.3 ms   2.2%  RPAd-snh-p128-b8-q1-k512.28
+      114.3 ms   2.2%  RPAd-snh-p128-b8-q1-k512.29
+      113.6 ms   2.2%  RPAd-snh-p128-b8-q1-k512.34
+      113.6 ms   2.2%  RPAd-snh-p128-b8-q1-k512.30
+      113.6 ms   2.2%  RPAd-snh-p128-b8-q1-k512.32
+      113.6 ms   2.2%  RPAd-snh-p128-b8-q1-k512.33
+      113.6 ms   2.2%  RPAd-snh-p128-b8-q1-k512.31
+       61.1 ms   1.2%  while.5
+       43.0 ms   0.8%  dynamic-slice-done
+       35.8 ms   0.7%  while.31
+       34.5 ms   0.7%  fusion.1507
+       31.0 ms   0.6%  fusion.8905
+       15.6 ms   0.3%  RPAd-snh-p128-b8-q1-k512.16
+       15.6 ms   0.3%  RPAd-snh-p128-b8-q1-k512.15
+       15.6 ms   0.3%  RPAd-snh-p128-b8-q1-k512.14
+       15.5 ms   0.3%  RPAd-snh-p128-b8-q1-k512.17
+       15.5 ms   0.3%  RPAd-snh-p128-b8-q1-k512.19
+       15.5 ms   0.3%  RPAd-snh-p128-b8-q1-k512.20
+
+Top host events (thread, name, total ms):
+     6001.8  python                   np.asarray(jax.Array)
+     3045.7  GrpcSystemStatsEvents    GrpcSystemConfigTrace
+      568.4  python                   PjitFunction(_model_step_fn)
+      477.4  python                   shard_args
+      460.1  python                   DevicePutWithSharding
+      287.6  python                   PjitFunction(_decode_loop_fn)
+      261.0  python                   PjitFunction(log2)
+       95.8  python                   lower_sharding_computation
+       95.6  python                   PjitFunction(_stack_steps)
+       80.2  python                   ParseArguments
+       77.1  python                   PjitFunction(ceil)
+       69.4  python                   DevicePut
+       42.5  python                   PjRtCApiLoadedExecutable::Execute
+       40.6  ?                        PJRT_LoadedExecutable_Execute
+       38.1  ?                        CommonPjRtLoadedExecutable::ExecuteHelperOnSingleDevice
+       24.8  python                   PjitFunction(jit_scatter_last_column)
+       20.9  python                   ExecuteReplicated.__call__
+       17.9  ?                        CommonPjRtLoadedExecutable::ExecutePrepare
+       16.4  ?                        CommonPjRtLoadedExecutable::Execute (jit__model_step_fn)
+       15.5  ?                        TpuLoadedExecutable::ExecuteLaunch

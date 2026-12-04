@@ -1,0 +1,75 @@
+trace .cache/runs_mirror/agrl-v5e-b1/pq_r2/xprof/plugins/profile/2026_12_04_18_52_44/0c5e3a89e867.trace.json.gz | 1009584 events | processes: ['/device:TPU:0', '/host:CPU']
+
+window 3001.5 ms, 222 module runs, TPU busy 100.0%; gaps between runs: n=221 sum=0.5 ms p50=0.00 ms p90=0.01 ms max=0.01 ms
+
+XLA modules (count, total ms, mean ms):
+     30    2442.4   81.412  jit__decode_loop_fn(11967401174457441052)
+     13     219.3   16.872  jit__model_step_fn(4254177263168431170)
+      7     172.4   24.634  jit__model_step_fn(6456780769587103803)
+      7      84.5   12.067  jit__model_step_fn(8487588975276133958)
+      2      82.3   41.153  jit__model_step_fn(6186426937000363791)
+     38       0.0    0.001  jit_log2(2339850860657120409)
+     38       0.0    0.001  jit_ceil(5969505647540420549)
+     29       0.0    0.001  jit__stack_steps(16759410179394493256)
+     29       0.0    0.001  jit__stack_steps(4710838759582198428)
+     13       0.0    0.001  jit_jit_scatter_last_column(10624097070267230936)
+      7       0.0    0.001  jit_jit_scatter_last_column(18336642808796894900)
+      7       0.0    0.001  jit_jit_scatter_last_column(3719450790184911301)
+      2       0.0    0.001  jit_jit_scatter_last_column(14437058711914482419)
+
+XLA ops: 5353.7 ms total. By family:
+     2365.7 ms  44.2%  while
+     1384.3 ms  25.9%  fusion
+      878.3 ms  16.4%  rpad-snh-p128-b8-q1-k
+      252.7 ms   4.7%  rpad-snh-p128-b8-q1-k512-sw
+      170.8 ms   3.2%  copy/transfer
+      152.6 ms   2.9%  slice-done
+       46.5 ms   0.9%  rpam-snh-p128-b2-q128-k
+       33.3 ms   0.6%  rpam-snh-p128-b2-q128-k512-sw
+       31.7 ms   0.6%  rpa_metadata_schedule
+       26.6 ms   0.5%  convert_element_type
+        4.3 ms   0.1%  reduce
+        3.7 ms   0.1%  reshape
+Top ops:
+     2365.7 ms  44.2%  while.9
+      216.4 ms   4.0%  fusion.8974
+      110.7 ms   2.1%  RPAd-snh-p128-b8-q1-k512.28
+      110.5 ms   2.1%  RPAd-snh-p128-b8-q1-k512.29
+      110.4 ms   2.1%  RPAd-snh-p128-b8-q1-k512.30
+      110.1 ms   2.1%  RPAd-snh-p128-b8-q1-k512.33
+      110.1 ms   2.1%  RPAd-snh-p128-b8-q1-k512.32
+      110.1 ms   2.1%  RPAd-snh-p128-b8-q1-k512.34
+      110.0 ms   2.1%  RPAd-snh-p128-b8-q1-k512.31
+       27.2 ms   0.5%  fusion.8897
+       15.3 ms   0.3%  RPAd-snh-p128-b8-q1-k512.15
+       15.3 ms   0.3%  RPAd-snh-p128-b8-q1-k512.16
+       15.3 ms   0.3%  RPAd-snh-p128-b8-q1-k512.14
+       15.2 ms   0.3%  RPAd-snh-p128-b8-q1-k512.17
+       15.2 ms   0.3%  RPAd-snh-p128-b8-q1-k512.18
+       15.2 ms   0.3%  RPAd-snh-p128-b8-q1-k512.19
+       15.2 ms   0.3%  RPAd-snh-p128-b8-q1-k512.20
+       15.1 ms   0.3%  fusion.1511
+       14.0 ms   0.3%  fusion.4513
+       11.6 ms   0.2%  fusion.1535
+
+Top host events (thread, name, total ms):
+     5396.9  python                   np.asarray(jax.Array)
+     3020.0  GrpcSystemStatsEvents    GrpcSystemConfigTrace
+      446.4  python                   shard_args
+      432.1  python                   DevicePutWithSharding
+      389.0  python                   PjitFunction(_model_step_fn)
+      276.0  python                   PjitFunction(_decode_loop_fn)
+      173.4  python                   PjitFunction(log2)
+       95.9  python                   ParseArguments
+       93.9  python                   PjitFunction(ceil)
+       43.9  python                   PjRtCApiLoadedExecutable::Execute
+       41.9  ?                        PJRT_LoadedExecutable_Execute
+       39.6  python                   DevicePut
+       39.6  ?                        CommonPjRtLoadedExecutable::ExecuteHelperOnSingleDevice
+       30.1  python                   PjitFunction(_stack_steps)
+       17.6  ?                        TpuLoadedExecutable::ExecuteLaunch
+       16.8  ?                        CommonPjRtLoadedExecutable::ExecutePrepare
+       16.7  ?                        CommonPjRtLoadedExecutable::Execute (jit__model_step_fn)
+       14.6  python                   PjitFunction(jit_scatter_last_column)
+       13.4  ?                        tpu::System::Execute
+       12.6  ?                        CommonPjRtLoadedExecutable::Execute (jit__decode_loop_fn)
