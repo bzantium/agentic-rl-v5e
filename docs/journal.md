@@ -1100,3 +1100,7 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   the same allocator. M4 (= M1's config + host timing, tcmalloc + the variables) is checked
   against M1's step time. Hostguard stays at 3 GiB. No age check per stage in _b; projected end at
   ~9 h of age, watched by wait.sh and b1_queue's WARN.
+- scripts/age_guard.sh started on b1 (18:3x): sets POST_E3AP_HOLD at 21.5 h of runtime age (each
+  _b stage is capped at 2,400-3,600 s, so nothing started ends past 23 h) and logs WARN 22h. This
+  replaces an in-script check, because _b is already running and can't be edited. Bench allocator
+  note added to docs/notes.md: M2/M3 on glibc, probes/M4 on tcmalloc, no cross-group comparison.

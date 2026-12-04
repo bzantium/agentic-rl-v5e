@@ -81,3 +81,13 @@ The 10-step mean gained +17.2, +17.5, +7.9, +4.2, +1.9 and +0.5 points per decad
 from ckpt 60) was approved to test that. Then MA(70-79) rose to 78.3 % (+6.1) while the cosine
 schedule was still lowering the lr (about 2e-5 and falling), which weakens the update-size
 hypothesis, so A was dropped (owner, 2026-12-04 13:35 UTC) before it ran.
+
+## Bench notes: allocators (b1, 2026-12-04)
+
+The trainer runs (probes M1, R1-R4 and bench M4) preload gperftools tcmalloc through run.sh. From
+post_e3ap_probes_b.sh on, they also run with TCMALLOC_AGGRESSIVE_DECOMMIT=true and
+TCMALLOC_RELEASE_RATE=10 (pq_m1, pq_r1 and pq_r2 ran without them). M3 (RPA kernel) and M2 (engine
+alone) run python directly on glibc malloc. So step and forward times are compared only within a
+group: M2 variants against each other, M3 cases against each other, and probes and M4 against
+each other. Times across the two allocator groups are not compared. The env variables are checked
+by comparing M4 (M1's config plus host timing) against pq_m1's warm step.
