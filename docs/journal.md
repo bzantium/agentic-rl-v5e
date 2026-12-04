@@ -518,3 +518,8 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   off, i.e. live pages only; 32 histories fit in 291k tokens, 64 do not. The host tier
   (`--v2_host_size_gib`) targets exactly this: evicted pages go to host RAM and swap back in
   instead of being re-prefilled. Larger budgets (r3s b4096, b8192) speed the re-prefill itself.
+- Coordinator agreed with the eviction diagnosis; main-run setting = fastest of b4096, b8192 and
+  c64 + host tier against c32 (407 s/step); PLE on host only if the host tier doesn't beat c32.
+  Queue r3s's bash killed at 00:18 (PID; its b4096 trainer left running); queue r3t takes over:
+  b8192, then `spd_v2_c64_host10` (4,096 budget, 10 GiB host tier), then the PLE bench and the
+  vLLM retry. Figure: live vs cached vs pool pages over time.
