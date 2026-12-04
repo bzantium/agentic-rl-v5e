@@ -8,13 +8,14 @@
   (bzantium).
 - **Reader:** ML engineers who know GRPO and LoRA and have used JAX or vLLM, and who want to try
   agentic RL without an 8-chip TPU host. They have seen the Google post, not its code.
-- **Promise:** One 16 GB v5e chip runs the Plane Strike agentic GRPO recipe end to end: <N>
-  changes make it fit, 100 steps of training take <h> hours, the training win rate tracks the
-  published v6e-8 curve (<y> at step 100 against <y_pub>), and on 128 held-out games the adapter goes
-  from <a>% to <b>%. Then Tunix's own engine is made <x>% faster per step, fix by fix, without
-  changing the results. (approved 2026-12-04) <!-- FINAL -->
+- **Promise:** The agentic GRPO recipe Google ran on eight v6e chips runs end to end on one 16 GB
+  v5e chip: <N> changes make it fit, 100 steps of training take <h> hours, and it learns: on 128
+  held-out games the step-100 adapter goes from <a>% (base) to <b>%. Then Tunix's own engine is
+  made <x>% faster per step, fix by fix, without changing the results. The training curve is shown
+  next to the published one as context (<y> at step 100 against <y_pub>), with the gap and its main
+  causes stated, not chased. (approved 2026-12-04; reframed 2026-12-04 14:20 UTC, owner) <!-- FINAL -->
 - **Main question:** What has to give for an 8-chip agentic GRPO recipe to run end to end on one
-  16 GB v5e chip, does what is left still learn at the published pace over 100 steps, and how much
+  16 GB v5e chip, does what is left still learn over 100 steps (held-out base vs adapter; the published curve as context), and how much
   faster can Tunix's own engine be made on that chip without changing the results?
 - **Prior work:**
   - [Google Developers Blog, 2026-11-19](https://developers.googleblog.com/multi-turn-agentic-reinforcement-learning-with-tunix-and-gemma-4-on-google-tpus/):
@@ -79,10 +80,12 @@
   - H4a: The shrunk recipe learns: the smoothed training win rate (5-step mean) gains at least
     0.10 between steps 0-4 and 16-20 (per-step SD is about 0.06 at 64 games and p near 0.4).
     (false if it gains less)
-  - H4b: It keeps the published pace: at steps 30, 45 and 100, the smoothed training win rate is
-    within 0.10 of the published curve at that step (about 0.45 at 30, 0.6 at 45, 0.95 at 100,
-    read from sample_train_curves.png). (false if more than 0.10 below at any of them; updated
-    2026-12-04 when the run was set to the full 100 steps)
+  - H4b (context, not pass/fail; owner 2026-12-04 14:20 UTC): the smoothed training win rate at
+    steps 30, 45 and 100 next to the published curve (about 0.45 at 30, 0.6 at 45, 0.95 at 100,
+    read from sample_train_curves.png), the gap reported as measured with its main causes (LoRA r16
+    on a frozen bf16 base against a full fp32 fine-tune, the LoRA learning rate and schedule, and
+    the single chip's 15.75 GiB of HBM that forces both). No runs are added to close it. (Was: within
+    0.10 of the published curve at each of those steps, else false.)
   - H4c: On 128 held-out games (32 boards x 4, the recipe's eval seeds), the final LoRA beats the
     base model on the same boards, with non-overlapping 95% intervals.
   - H5 (dropped 2026-12-04: E3b removed by the user, the main run uses one shared weight copy with
@@ -197,4 +200,16 @@
   E3a'; order E3a' to 100 -> E5 -> A -> probes/benches; stop A early if entropy < ~0.15 or invalid
   strikes climb clearly. Post: one paragraph if A clearly beats 2 points per 10 steps, else a repo
   note. Not B (two updates per rollout), not num_generations 16.
+  Proposal A dropped (owner, 13:35 UTC): MA(70-79) rose to 78.3 % while the lr was decaying,
+  which weakens the update-size hypothesis; stability note in docs/notes.md, not the post. Order
+  now E3a' to 100 -> E5 -> probes/benches.
+  Framing (owner, 14:20 UTC): the goal is not to reach the published score. The core claim is that
+  the recipe that ran on eight v6e chips runs on one v5e chip and learns (E5: base vs step-100
+  adapter on 128 held-out games), plus the Tunix engine changes that make it fit and run fast. H4b
+  becomes a context line: the gap to the published curve reported honestly with its main causes
+  (LoRA r16 vs full fine-tune, lr, the chip's memory), no runs to chase it. The benches must cover
+  what the claim needs: memory fit (HBM peak by component), step time, and generated tok/s on the
+  v5e-1, next to the reference setup's numbers where public (the Google post and the recipe repo
+  give the configuration, v6e-8, 8x8 games, 11,776 tokens per game, but no step time, throughput
+  or memory figures, so those comparisons are by configuration only).
 

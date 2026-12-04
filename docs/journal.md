@@ -996,3 +996,12 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   0.00-0.19. ||dA|| 0.021-0.024, ||dB|| 0.024-0.026, entropy 0.254 -> 0.244, grad_norm
   0.0037-0.0058. Step time 272-363 s (mean ~293). Host avail 16.1 -> 15.4 GiB (slow drift).
   H4b check ahead: published smoothed ~0.95 at 100, E3a' ~0.80 at 80-89.
+- Framing (owner, 14:20): the goal is not the published score. Core claim: the eight-v6e recipe
+  runs on one v5e chip and learns (E5: base vs step-100 adapter, 128 held-out games), plus the
+  Tunix engine changes that make it fit and run fast. H4b is now a context line (gap reported with
+  its causes: LoRA r16 vs full fine-tune, lr, chip memory; no chasing). brief.md promise, main
+  question, H4b and decision log, and plan.md (E3a and O1 metrics, A row, a Framing section)
+  updated. Checked that what the claim needs is logged: events.jsonl has hbm_peak_GiB, gen_tokens
+  and tok_per_busy_s per gen call and global_step_time_s per step, for E3a' and every probe; the
+  reference setup publishes no step time, throughput or memory figures, so that comparison is by
+  configuration only.
