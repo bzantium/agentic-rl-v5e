@@ -579,7 +579,12 @@ if args.xprof_at:
       d = os.path.join(args.run_dir, "xprof")
       events.log("xprof_start", dir=d, dur_s=dur)
       try:
-        jax.profiler.start_trace(d)
+        # No Python tracer: the first trace (06:06) was 5M Python events (a Pallas lowering)
+        # that crowded out the device planes.
+        opts = jax.profiler.ProfileOptions()
+        opts.python_tracer_level = 0
+        opts.host_tracer_level = 1
+        jax.profiler.start_trace(d, profiler_options=opts)
         time.sleep(dur)
         jax.profiler.stop_trace()
         events.log("xprof_stop")

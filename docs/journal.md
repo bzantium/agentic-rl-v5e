@@ -737,3 +737,8 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
     KV, PLE on chip) plus the exact train padding cut (--train_completion_bucket 2048) and a 4 s
     xprof trace 60 s into the second step after the resume. PLE-on-host and c48/c64 move to the
     step-10 checkpoint window.
+- First xprof trace (06:06, 4 s, step 5 after the resume): useless. It caught a Pallas kernel
+  lowering (the resumed process compiles on its first rollout) with the default Python tracer on:
+  5M Python events, and no TPU plane in the converted trace. --xprof_at now sets
+  python_tracer_level 0, host_tracer_level 1; the clean warm-decode traces come from the
+  step-10 probes (fresh processes, step counter from 0, trace 60 s into step 1).
