@@ -759,3 +759,11 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   376 s (mean 372) against 403 for steps 1-4 (-31 s, -8 %); the one logged update_actor call
   (8 sequences) 10.5-11.9 s against 16.0. Per-update ||dA|| 0.038 -> 0.033 (updates 7-10),
   grad_norm 0.0056, entropy 0.322. Host RSS steady at 31.8 GiB after the recompile.
+- Published reference (recipe @5d03937 sample_train_curves.png, full FT on v6e-8, lr 2e-6, read
+  by eye from the smoothed line; copy in results/reference/): win ~0.21 / 0.27 / 0.39 / 0.45 at
+  steps 0 / 10 / 20 / 30 (flat 0.42-0.47 over 25-40, ~0.6 at 45, ~0.95 at 100); invalid strikes
+  per game ~1.0 / 0.4 / 0.15 / 0.03; repeats ~0.55 / 0.4 / 0.25 / 0.22. Ours per step (64
+  games): E3a' invalid 1.61 at step 0 -> 0.11 / 0.27 / 0.06 at steps 8-10 (mean 0.31 over 6-10)
+  while the bf16 control E3a stays 0.59-1.67 (mean 0.91); E3a' win 0.30 over steps 7-10. The
+  first thing the recipe learns (stop invalid strikes) is reproduced; win rate is not yet
+  separable from noise. Step-20 gate: MA(10-19) >= MA(0-9) + 5 points (>= 28 %).
