@@ -1060,3 +1060,13 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   Compile cache: scripts/mirror_jax_cache.sh takes JAX_MIRROR; a loop (600 s) mirrors b1's cache
   (the e3917fff sources) into .cache/jax_cache_mirror_b1 (20 files at 15:46), and
   rebuild_runtime.sh `e3ap` uploads it, so a later loss avoids the cold compile.
+- E3a' reached step 100 (16:24:17 UTC, exit 0, ckpt 100 committed; b1 run time 1.3 h from ckpt
+  90). Steps 90-99 (rerun on b1): win 85.9, 75.0, 84.4, 90.6, 68.8, 84.4, 82.8, 90.6, 79.7,
+  87.5 %; MA(90-99) 83.0 % (+3.5 over 80-89). Invalid 0.00-0.14, repeats 0.00-0.11. ||dA||
+  0.020-0.022, ||dB|| 0.023-0.025, entropy 0.254 -> 0.281 -> 0.271 (the pre-loss 90-94 rose the
+  same way, 0.251 -> 0.269, so not a resume artifact), grad_norm 0.0033-0.005. Step time 278-322 s
+  (92-99), 2,041 s at 90 (cold compile) and 394 s at 91.
+  Whole run, decade means: 23.0, 40.2, 57.7, 65.6, 69.8, 71.7, 72.2, 78.3, 79.5, 83.0 %.
+  5-step means against the published curve (context only, H4b): 26-30 59.4 % (published ~0.45
+  at 30), 41-45 70.9 % (~0.6 at 45), 96-99 85.2 % (~0.95 at 100). H4a: 0-4 18.8 % -> 16-20
+  49.4 % (+30.6 points, holds). The queue moved on to E5 (e5_base started 16:24:22).
