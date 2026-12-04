@@ -862,3 +862,6 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   if the md5 of Tunix's *.py + v5e/*.py + run.sh differs from the 09:39 baseline
   b004ead9...). plan.md: E3b/E6 dropped, E5 on the step-100 adapter (vanilla_v2), rows O1-O3,
   engine comparison cut to a note; brief.md decision log updated.
+- Structure approved (09:42, user via coordinator): brief.md promise, Structure (wall 3 "One set of
+  weights" + short "why not vLLM" with P3/P5; wall 4 "Making the Tunix engine fast" as the core;
+  payoff 100 steps + E5) and Gate A item 3 updated.

@@ -8,10 +8,11 @@
   (bzantium).
 - **Reader:** ML engineers who know GRPO and LoRA and have used JAX or vLLM, and who want to try
   agentic RL without an 8-chip TPU host. They have seen the Google post, not its code.
-- **Promise:** The Plane Strike recipe runs on one 16 GB v5e chip after <N> changes, and here is
-  what each one cost and bought; trained that way, Gemma 4 E2B's training win rate reaches <y> by
-  step <k> (the published v6e-8 curve: <y_pub> at that step), and on 128 held-out games it goes
-  from <a>% to <b>%, in <h> hours on one chip. <!-- FINAL -->
+- **Promise:** One 16 GB v5e chip runs the Plane Strike agentic GRPO recipe end to end: <N>
+  changes make it fit, 100 steps of training take <h> hours, the training win rate tracks the
+  published v6e-8 curve (<y> at step 100 against <y_pub>), and on 128 held-out games the adapter goes
+  from <a>% to <b>%. Then Tunix's own engine is made <x>% faster per step, fix by fix, without
+  changing the results. (approved 2026-12-04) <!-- FINAL -->
 - **Main question:** What has to give to fit a full-weight, 8-chip agentic RL recipe on one
   16 GB chip, and is what is left still a recipe that learns?
 - **Prior work:**
@@ -94,9 +95,9 @@
   | baseline | The recipe asks for 52 GiB | budget table of the published run against 15.75 GiB (P1, P2) | 300 |
   | wall 1 | A full fine-tune becomes LoRA | fp32 actor + Adam -> frozen bf16 base + LoRA; the learning-rate question in one paragraph | 400 |
   | wall 2 | The frozen base was copied every step | the 17.5 GB of temporaries and the split-state fix (P4b), if Tunix's path has it too | 450 |
-  | wall 3 (core) | Trainer and vLLM take turns on one chip | the two resident sets can't coexist; what moves where and when; the switch time per step, broken down and cut change by change (headline number); running HBM chart | 1,000 |
-  | wall 4 | Minutes per step | where a step's time goes; concurrency against the KV pool (one sentence on start-up and resume, details in the repo) | 450 |
-  | payoff | Does it still learn | training curve against the published one up to step k; held-out base vs final, 128 games | 450 |
+  | wall 3 | One set of weights | trainer and Tunix's engine share the frozen bf16 base (LoRA in the forward, no merge, switch about 0 s; patches 0003/0009); a short "why not vLLM" paragraph with P3/P5 numbers (decode tok/s, 584 s cold / 388 s warm start, no LoRA mapping so a merge or a second copy) | 450 |
+  | wall 4 (core) | Making the Tunix engine fast | where a step's and a decode forward's time goes (decode overhead breakdown, xprof, M2/M3/M4); each result-preserving fix and what it buys (page size, max_num_seqs, PLE on host + KV + concurrency, per-turn admission latency, empty MIXED kernels, host items); E3a-opt step time before/after with the exactness check against E3a' (headline number) | 1,100 |
+  | payoff | Does it still learn | 100-step training curve against the published one; held-out base vs step-100 adapter, 128 games (E5) | 450 |
   | ending | lessons, what's left, try it yourself / code link | 2-3 bold lessons | 300 |
 
 - **One post or a series:** one post.
@@ -129,12 +130,12 @@
      PLE and token embeddings frozen and a memory-light optimizer (Adafactor or bf16/8-bit Adam
      states), HBM breakdown either way. If it fits and learns comparably in a few steps, ask the
      user before switching the main run; otherwise one paragraph on why LoRA.
-  3. New body focus: the trainer <-> vLLM switching time per step, broken down (sleep/wake or
-     re-init, KV allocation, weight transfer and LoRA merge, recompilation, host<->HBM copies),
-     and cut step by step (sleep mode levels if supported on TPU, warm compiled graphs and the
-     persistent compile cache, in-place weight update, keeping the frozen base resident and
-     swapping only merged deltas, pinned host memory, overlapping transfers). Switch time per step
-     before and after each change; likely the core of section 5 and a headline number.
+  3. (Superseded 2026-12-04 by the approved structure.) Body focus: making Tunix's vanilla_v2
+     engine fast without changing results: the decode overhead broken down, each result-preserving
+     fix measured on its own, and an E3a-opt run with step time before/after and an exactness check
+     against E3a'. The trainer <-> vLLM switch is out (one shared weight copy, switch about 0 s);
+     a short "why not vLLM" paragraph stays. (Was: trainer <-> vLLM switching time per step, cut
+     change by change.)
   4. Title "Poor Man's Agentic RL: Gemma 4 on One 16 GB TPU Chip" (2026-12-04, replaces "Agentic RL on One 16 GB TPU Chip"); body voice "I".
   5. Repo name `agentic-rl-v5e` approved; private GitHub repo.
 - **Compute cap:** Colab TPU v5e-1 only, no unit cap (as long as Colab allows); units journaled.
