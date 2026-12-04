@@ -865,3 +865,9 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
 - Structure approved (09:42, user via coordinator): brief.md promise, Structure (wall 3 "One set of
   weights" + short "why not vLLM" with P3/P5; wall 4 "Making the Tunix engine fast" as the core;
   payoff 100 steps + E5) and Gate A item 3 updated.
+- Consistency pass (09:45): brief Main question and "What this post adds" rewritten around the
+  approved promise; H4b checks steps 30/45/100; H5 dropped (E3b removed); new H6: result-preserving
+  fixes cut the warm step by >= 15% (about 310 -> <= 265 s; low end of decode_overhead.md's 15-36%
+  of decode) with E3a-opt steps 0-9 within 0.06 of E3a' in 10-step mean win rate. plan.md: vLLM
+  rungs E1e2/E1sh/E1g/E1h dropped, E3a running as E3a' to 100, vLLM-eval paragraph superseded.
+  Ledger has no open vLLM-switch items.

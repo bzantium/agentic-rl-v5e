@@ -13,8 +13,9 @@
   published v6e-8 curve (<y> at step 100 against <y_pub>), and on 128 held-out games the adapter goes
   from <a>% to <b>%. Then Tunix's own engine is made <x>% faster per step, fix by fix, without
   changing the results. (approved 2026-12-04) <!-- FINAL -->
-- **Main question:** What has to give to fit a full-weight, 8-chip agentic RL recipe on one
-  16 GB chip, and is what is left still a recipe that learns?
+- **Main question:** What has to give for an 8-chip agentic GRPO recipe to run end to end on one
+  16 GB v5e chip, does what is left still learn at the published pace over 100 steps, and how much
+  faster can Tunix's own engine be made on that chip without changing the results?
 - **Prior work:**
   - [Google Developers Blog, 2026-11-19](https://developers.googleblog.com/multi-turn-agentic-reinforcement-learning-with-tunix-and-gemma-4-on-google-tpus/):
     the recipe, v6e-8, 9.4% -> ~95% win rate in 100 steps, no time or memory figures.
@@ -25,8 +26,9 @@
     single-turn GSM8K GRPO with Gemma 3 1B and LoRA on a v6e-1 (32 GB), vanilla rollout engine.
   - No report of agentic (multi-turn) RL on a 16 GB v5e chip found.
 - **What this post adds:** the first account of the recipe on one 16 GB chip: the memory budget
-  wall by wall (with the HBM each change frees), the step time on that chip, and the learning
-  curve against the published one.
+  wall by wall (with the HBM each change frees), the step time on that chip, the 100-step learning
+  curve against the published one, and a fix-by-fix account of where Tunix's vanilla_v2 decode
+  time goes on a v5e and what each result-preserving fix buys.
 - **Probe results:** (results/probe/)
   - P0 `p0_env.txt`, `p0_freeze.txt`: TPU v5 lite, 16,909,336,064 B (15.75 GiB) HBM, 24 vCPU,
     47 GB RAM, 23 GB /dev/shm, Python 3.13 system image; the recipe's exact versions install in a
@@ -77,16 +79,24 @@
   - H4a: The shrunk recipe learns: the smoothed training win rate (5-step mean) gains at least
     0.10 between steps 0-4 and 16-20 (per-step SD is about 0.06 at 64 games and p near 0.4).
     (false if it gains less)
-  - H4b: It keeps the published pace: at the last step the cap reaches (30-50), the smoothed
-    training win rate is within 0.10 of the published curve at that step (about 0.45 at 30, 0.6
-    at 45, read from sample_train_curves.png). (false if more than 0.10 below)
+  - H4b: It keeps the published pace: at steps 30, 45 and 100, the smoothed training win rate is
+    within 0.10 of the published curve at that step (about 0.45 at 30, 0.6 at 45, 0.95 at 100,
+    read from sample_train_curves.png). (false if more than 0.10 below at any of them; updated
+    2026-12-04 when the run was set to the full 100 steps)
   - H4c: On 128 held-out games (32 boards x 4, the recipe's eval seeds), the final LoRA beats the
     base model on the same boards, with non-overlapping 95% intervals.
-  - H5: The trainer <-> vLLM switch is the largest overhead the one-chip setup adds, and most of it
-    can be removed: a naive switch (offload or re-init, full weight reload, KV re-allocation,
-    recompilation) costs minutes per step; keeping compiled graphs and the frozen base resident and
-    moving only merged deltas brings it to seconds. (false if the naive switch is already under
-    10% of a step, or the changes cut it by less than half)
+  - H5 (dropped 2026-12-04: E3b removed by the user, the main run uses one shared weight copy with
+    Tunix's engine, so there is no trainer <-> vLLM switch to measure). Was: the trainer <-> vLLM
+    switch is the largest overhead the one-chip setup adds and most of it can be removed.
+  - H6: Result-preserving engine fixes (KV page size, max_num_seqs = concurrency, PLE on host with a
+    bigger KV pool and higher concurrency, shorter per-turn admission latency, no empty MIXED RPA
+    kernels, host-side items) cut the warm step time by at least 15% against E3a' (about 310 s to
+    at most 265 s), while E3a-opt's first 10 steps track E3a' steps 0-9 within noise: 10-step mean
+    win rate within 0.06 (about 2 SE of a difference of two 10-step means at 64 games, per-step SD
+    about 0.06) and mean loss, entropy and invalid strikes per game in the same range. X = 15%
+    comes from analysis/decode_overhead.md: fixes 1-3 save about 2.6-6.2 of 17.3 ms per forward
+    (15-36% of decode, rollout about 88% of a step), plus 3-4% of rollout from the turn latency;
+    15% is the low end. (false if the cut is under 15% or a tracking bound fails)
 - **Structure:**
 
   | part | section | job | words |
@@ -141,6 +151,8 @@
 - **Compute cap:** Colab TPU v5e-1 only, no unit cap (as long as Colab allows); units journaled.
 
 ## Round 3 update (user decisions, 2026-12-03)
+
+(Superseded in part 2026-12-04: E3b and the vLLM comparison are dropped; see the decision log.)
 
 - Latest releases instead of the recipe's pinned versions (vllm-tpu 0.34.0, Tunix main @ 9fab907).
 - Section 5 compares making Tunix's own engine fast (A: vanilla_v2, one shared copy, LoRA in the
