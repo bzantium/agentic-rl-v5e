@@ -1104,3 +1104,7 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   _b stage is capped at 2,400-3,600 s, so nothing started ends past 23 h) and logs WARN 22h. This
   replaces an in-script check, because _b is already running and can't be edited. Bench allocator
   note added to docs/notes.md: M2/M3 on glibc, probes/M4 on tcmalloc, no cross-group comparison.
+- pq_r2 (page 128, seqs 32, no TCMALLOC env) done at 18:56: step 0 1,025 s, warm step 1 273 s
+  (pq_m1's warm step was 397 s); RSS 26.8 GB at step 0's end, 30.1 GB after the xprof stop
+  (+3.3 GB), min avail 14.9 GiB. The first queue then skipped R3/R4 on the hold as planned; its
+  bench script exited on the hold (18:56:38). _b started pq_r1b at 18:56:41.
