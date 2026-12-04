@@ -823,3 +823,10 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   MA(20-29) 57.7 % (MA(10-19) 40.2, MA(0-9) 23.0). Invalid 0.02-0.31 per game, repeats 0.02-0.22.
   Recipe smoothed ~0.45 at step 30, so E3a' is ahead. Step time 334-381 s (mean ~346).
   ||dA|| = ||dB|| ~0.024 per update, steady; entropy 0.30 (no collapse sign).
+- HANDOFF NOTE 2 (09:08, agent context nearly full). State: E3a' PID 365552 at step 31, healthy
+  (host avail 12.7 GiB), gate passed, MA(20-29) 57.7 %. Keepalive last: get_runtime + settok 09:07:00,
+  execute_code 09:07:04. Mirror loop running (pull_loop.log). Next actions are those of HANDOFF NOTE
+  (07:16) items 1, 2, 4, 5, plus: report every 10 steps with `python3 analysis/gate.py
+  <mirror>/e3ap_v2/games.jsonl` (win/invalid/repeats per step) and `lora_update_norms` / entropy from
+  events.jsonl; after E3a' ends run the probe queue M1, R1-R4 (entry "Post-E3a' probe queue"; new
+  flag --v2_page_size); scripts/e3al_start.sh is unused (gate passed).
