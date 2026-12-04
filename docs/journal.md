@@ -1134,3 +1134,9 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   319 MB xplane) with no RSS change across the stop: the variables do not break the profiler.
 - pq_r3 done at 20:03: warm step 1 291 s, RSS flat at 27.55 GB (avail 17.4 GiB). pq_r4 (PLE host,
   9 GiB KV, seqs 64, page 128) started 20:03:19.
+- b1 lost at 20:16-20:18 UTC (age 5.5 h): get_runtime and execute_code return NOT_FOUND,
+  list_runtimes is empty, the proxy returns 404. Not the age cap, not memory (pq_r4 step 0 at
+  s=663, RSS 19.3 GB, avail ~9 GiB free + cache in the last sample). Saved locally: E3a' ckpts 90/95/100,
+  E5 base/final, probe runs pq_m1/r1/r1b/r2/r3 with the M1/R2/R3 traces, the JAX cache mirror
+  (2.1 GB, 81 entries). Lost: pq_r4 (in its step 0) and all benches (M3, M2 x4, M4) not yet run.
+  No new runtime created; waiting for the coordinator.
