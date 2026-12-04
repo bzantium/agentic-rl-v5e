@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Copy the runtime's persistent JAX compile cache (/content/rl/.jax_cache, immutable files keyed by
 # hash) into .cache/jax_cache_mirror/, fetching only files not yet here. ~9 MB/s over the proxy.
-# usage: mirror_jax_cache.sh [loop_seconds]
+# usage: [JAX_MIRROR=dir] mirror_jax_cache.sh [loop_seconds]
 cd "$(dirname "$0")/.."
-mkdir -p .cache/jax_cache_mirror
+OUT=${JAX_MIRROR:-.cache/jax_cache_mirror}; mkdir -p "$OUT"; export OUT
 while true; do
   set -a; . .cache/colab.env; set +a
   python3 - <<'PY'
 import json, os, urllib.request
 url, tok = os.environ["COLAB_URL"], os.environ["COLAB_TOKEN"]
 h = {"X-Colab-Runtime-Proxy-Token": tok}
-out = ".cache/jax_cache_mirror"
+out = os.environ["OUT"]
 try:
   req = urllib.request.Request(f"{url}/api/contents/content/rl/.jax_cache?content=1", headers=h)
   items = json.loads(urllib.request.urlopen(req, timeout=120).read())["content"]

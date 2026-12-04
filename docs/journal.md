@@ -1035,3 +1035,28 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   scripts/b1_queue.sh (started 14:58:37): E3a' --resume 1 from ckpt 90 with the resume_c flags ->
   E5 base/final with the guards -> probes -> benches; refuses a stage that would end past 23 h of
   age, logs "WARN 22h"; B1_HOLD stops it. Locally .cache/wait.sh prints the b1 age and the warning.
+- Host memory on b1 after the cold-compile resume (coordinator request, 15:40). The train process
+  sits at ~40.6 GB RSS against ~29 GB on a7 after its step-63 resume. Sampled every 60 s
+  (probe/memsample2.sh -> runs/memsample.jsonl: VmRSS, VmHWM, RssAnon/File, smaps_rollup,
+  majflt, MemAvailable, vmstat):
+
+  | step | RSS GiB (step_end) | avail GiB | step s (b1) | step s (a7, same step) |
+  |---:|---:|---:|---:|---:|
+  | 90 | 39.22 | 5.82 | 2,041 (cold compile) | 260 |
+  | 91 | 39.65 | 5.37 | 394 (train-bucket compiles) | 291 |
+  | 92 | 39.65 | 5.38 | 285 | 272 |
+  | 93 | 39.64 | 5.39 | 284 | 283 |
+  | 94 | 39.67 | 5.38 | 322 | 317 |
+  | 95 | 39.66 | 5.37 | 308 | - (lost) |
+
+  The process is all anonymous memory (RssFile 0.64 GB, no swap on the VM, pswpin 0). VmRSS
+  15:40-16:04: 40,601 -> 40,617 (VmHWM) -> 40,578 -> 40,621 at the step-95 checkpoint save ->
+  40,611 MiB, so flat within 45 MiB. MemAvailable 5.46-5.53 GiB, majflt +64 over the window (the
+  checkpoint save). Steps 92-95 average 300 s against 293 s for a7's steps 80-89. Decision (a):
+  harmless, left alone. The extra ~11 GB stays from the cold compile and does not grow (tcmalloc
+  keeps freed compile memory). Hostguard stays at 3 GiB. Not tried: TCMALLOC_RELEASE_RATE, a
+  restart at ckpt 95. Rerun win rates 90-95: 85.9, 75.0, 84.4, 90.6, 68.8, 84.4 % (pre-loss
+  90-94: 85.9, 78.1, 90.6, 90.6, 75.0). ckpt 95 committed at ~16:04.
+  Compile cache: scripts/mirror_jax_cache.sh takes JAX_MIRROR; a loop (600 s) mirrors b1's cache
+  (the e3917fff sources) into .cache/jax_cache_mirror_b1 (20 files at 15:46), and
+  rebuild_runtime.sh `e3ap` uploads it, so a later loss avoids the cold compile.

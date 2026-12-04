@@ -24,7 +24,7 @@ case "$1" in
     for f in rl/*.py rl/run.sh; do $P "$f" "content/rl/v5e/$(basename "$f")"; done
     ;;
   big)
-    $P .cache/jax_cache_mirror content/rl/.jax_cache
+    $P "${JAX_MIRROR:-.cache/jax_cache_mirror}" content/rl/.jax_cache
     M=$(ls -dt .cache/runs_mirror/*/e3a_v2 2>/dev/null | head -1 || true)
     if [ -n "$M" ]; then
       $P "$M" content/rl/runs/e3a_v2
@@ -49,6 +49,9 @@ case "$1" in
     (cd "$S/e3ap_v2/ckpt/actor/$CK" && find . -type f | sort | xargs md5sum) > "$S/ckpt${CK}.md5"
     $P "$S/e3ap_v2" content/rl/runs/e3ap_v2
     $P "$S/ckpt${CK}.md5" "content/rl/runs/ckpt${CK}.md5"
+    # Compile cache of the same Tunix sources (mirror_jax_cache.sh, JAX_MIRROR=.cache/jax_cache_mirror_b1
+    # for e3917fff): without it the first resumed step recompiles for ~30 min (b1, 2026-12-04).
+    [ -d "${JAX_MIRROR:-.cache/jax_cache_mirror_b1}" ] && $P "${JAX_MIRROR:-.cache/jax_cache_mirror_b1}" content/rl/.jax_cache
     echo "uploaded ckpt $CK"
     ;;
 esac
