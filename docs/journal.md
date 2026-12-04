@@ -970,3 +970,5 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
 - Planned WSL restart (12:17 UTC, 21:17 KST, sparse-disk conversion) done; runtime and E3a' (PID
   481865, step 65 in progress) and e5_A_then_queues.sh (PID 484182) unaffected; a new agent took
   over the keepalive at 12:23 UTC (get_runtime 12:23, execute_code 12:23 in session keepalive-rl2).
+- Second WSL restart (12:31 UTC, 21:31 KST, disk compaction); main kept the keepalive (12:32 UTC,
+  session keepalive-main); runtime, E3a' and the queue unaffected; keepalive back with the agent at 12:33.
