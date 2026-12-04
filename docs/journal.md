@@ -919,3 +919,15 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   MA(50-59) 71.7 % (+1.9 over 40-49: the curve is flattening). Invalid 0.00-0.16, repeats
   0.05-0.23. ||dA|| 0.021-0.022, ||dB|| 0.023-0.024, entropy 0.275-0.288, grad_norm 0.0035-0.008.
   Step time 266-302 s (mean ~280). Stop rule n=60: 71.7 % vs 66.4 %, no stop.
+- Stability diagnostics (11:50, analysis/stability.py, logs only, steps 0-61): per-step win wobble is
+  sampling noise: detrended SD / binomial SE (64 games) = 1.07, 1.47, 0.97, 0.88, 1.02, 0.63 per
+  decade (SE 5.3-6.2 pt); steps 58/60 (62.5/60.9) are within 2 SE of 72 %. No zero-advantage groups
+  at any step (rewards are continuous: step cost, game length), so every game and turn carries a
+  nonzero advantage; groups with all 8 won rise 0 -> 1-3 of 8 after step 30 (their signal is game
+  length only); groups with a win/loss contrast 5-8 of 8. Within-group reward SD falls 4.8 -> 1.8.
+  pg_clipfrac = 0 and IS ratio = 1.000 at every step: structural (one update per step, old logp =
+  stop_gradient(current)), so epsilon 0.003/0.005 never acts. lr constant 3e-5 to step 39, then
+  2.99e-5 (42) -> 2.26e-5 (61); MA10 gains +17.2, +17.5, +7.9, +4.2, +1.9 per decade: the
+  flattening starts at steps 20-40, before the decay. Loss and pg-loss are zero-mean (+-3e-4,
+  +-3e-7: normalised advantages at ratio 1), grad_norm 0.004-0.006 flat, entropy 0.32 -> 0.28,
+  sampler/trainer seq KL ~5e-4.
