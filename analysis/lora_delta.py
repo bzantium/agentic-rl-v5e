@@ -2,6 +2,8 @@
 ||B|| is the movement from init for B), of A minus nothing (A is random at init), of the low-rank
 product delta W = A @ B * alpha/rank summed over layers, and the change between two checkpoints.
 Reads Orbax checkpoints without a target (CPU). usage: python lora_delta.py <ckpt dir> <step> <step>
+or, across two runs from the same init (e.g. E3a' against E3a, whose bf16 A barely moved):
+python lora_delta.py <ckpt dir 1> <step> <step> <ckpt dir 2>   (second step read from dir 2)
 """
 import sys
 
@@ -29,7 +31,8 @@ def gnorm(arrs):
 
 
 d, s1, s2 = sys.argv[1], sys.argv[2], sys.argv[3]
-a, b = load(d, s1), load(d, s2)
+d2 = sys.argv[4] if len(sys.argv) > 4 else d
+a, b = load(d, s1), load(d2, s2)
 keys = sorted(a)
 bk = [k for k in keys if "lora_b" in k.lower()]
 ak = [k for k in keys if "lora_a" in k.lower()]
