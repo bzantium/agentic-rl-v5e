@@ -885,3 +885,12 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   and e5_final (ckpt 100 copied, --resume 1), 32 boards x 4 games, temperature 0.7, E3a' rollout
   config; then clears POST_E3AP_HOLD and starts the probe queue and the bench queue. `touch
   runs/E5_HOLD` stops it. v5e/ stays untouched until then (resume_c's source check).
+- E5 guards (10:03, coordinator review): eval_only_start now logs the global norms of all LoRA A and
+  B leaves and one B leaf's sum, the eval seed offset (10,000,000; 32 boards) and the training seed
+  range (43,000,000-43,000,799); the run fails unless the restored step equals --eval_expect_step
+  (0 for e5_base in a fresh dir, 100 for e5_final), ||B|| is 0 exactly at step 0 and nonzero when
+  restored, and eval and train seeds don't overlap. Flags match E3a' (--fp32_master 1, default LoRA
+  r16 / alpha 32, --stop_rule 0). The waiting e5_then_queues.sh was replaced by
+  e5_then_queues_b.sh (trainer staged as probe/train_v5e_e5b.py; also stops if a run lacks
+  eval_only_end). Lesson: `pgrep -f PATTERN` inside `bash -c` matches that shell's own command
+  line; kill by PID only after excluding it.

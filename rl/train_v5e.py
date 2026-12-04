@@ -88,6 +88,9 @@ arg_parser.add_argument("--eval_only", type=int, default=0,
                         "games, seed offset 10,000,000) once with the current adapter (the restored one with "
                         "--resume 1, or the zero-initialised LoRA = the base model), log them to games.jsonl "
                         "as split eval, and exit (E5). Same rollout path as the in-training eval.")
+arg_parser.add_argument("--eval_expect_step", type=int, default=-1,
+                        help="With --eval_only: exit with an error unless the restored global step is this "
+                        "(0 for the base model in a fresh run_dir, 100 for E3a''s final adapter).")
 arg_parser.add_argument("--host_timing", type=int, default=0,
                         help="> 0: log host time per vanilla_v2 engine step (rl/host_timing.py, M4) every "
                         "this many engine steps; wraps engine methods, no Tunix source edit.")
@@ -626,9 +629,33 @@ if args.eval_only:
           orchestrator, prompts, num_generations=learner._num_generations()):
         n += len(batch) if hasattr(batch, "__len__") else 1
       return n
+    # The adapter actually in the model: global norms of every LoRA A and B leaf, and one B leaf's
+    # sum (B = 0 for the base model, nonzero for a trained adapter).
+    sq = {"a": 0.0, "b": 0.0}; first_b = None
+    for path, leaf in jax.tree_util.tree_flatten_with_path(nnx.state(rl_engine.actor_trainer.model))[0]:
+      name = jax.tree_util.keystr(path)
+      for k in ("a", "b"):
+        if f"lora_{k}" in name:
+          x = np.asarray(jax.device_get(leaf), np.float32)
+          sq[k] += float((x * x).sum())
+          if k == "b" and first_b is None:
+            first_b = (name, float(x.sum()))
+    lora = {"lora_a_norm": sq["a"] ** 0.5, "lora_b_norm": sq["b"] ** 0.5,
+            "first_lora_b": first_b[0] if first_b else None, "first_lora_b_sum": first_b[1] if first_b else None}
+    step = int(rl_engine.global_steps)
     t = time.time()
     events.log("eval_only_start", boards=args.num_eval_boards, games_per_board=args.num_generations,
-               resumed_step=int(rl_engine.global_steps))
+               resumed_step=step, eval_seed_offset=EVAL_SEED_OFFSET,
+               train_seeds=[TRAIN_SEED_OFFSET, TRAIN_SEED_OFFSET + args.num_steps * args.batch_size - 1],
+               **lora)
+    if args.eval_expect_step >= 0 and step != args.eval_expect_step:
+      raise SystemExit(f"eval_only: restored step {step}, expected {args.eval_expect_step}")
+    if step == 0 and lora["lora_b_norm"] != 0.0:
+      raise SystemExit(f"eval_only: step 0 but ||B|| = {lora['lora_b_norm']} (not the base model)")
+    if step > 0 and lora["lora_b_norm"] == 0.0:
+      raise SystemExit("eval_only: a restored adapter with ||B|| = 0")
+    if EVAL_SEED_OFFSET + args.num_eval_boards > TRAIN_SEED_OFFSET:
+      raise SystemExit("eval_only: eval boards overlap the training seeds")
     n = asyncio.run_coroutine_threadsafe(run(), learner.loop).result()
     events.log("eval_only_end", batches=int(n), dur_s=round(time.time() - t, 1))
   try:
