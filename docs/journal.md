@@ -789,3 +789,22 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
      `.cache/xprof_venv/bin/python analysis/xprof_decode.py <run>/xprof`; report the decode
      overhead breakdown (kernels per layer, sampling, host gaps) before changing anything; then
      E3b with the winning rollout config, same seed, plus a 2-step same-config timing check.
+- Decode overhead (coordinator's analysis, analysis/decode_overhead.md + .py, reviewed and
+  committed): per-call regression gives 17.3 ms per forward + 0.61 s per turn at 28-39 in flight;
+  the bandwidth floor is ~8.3 ms once all 35 attention layers' KV reads count (step_breakdown.py
+  fixed: 7 global + 28 sliding). Candidate fixes, measured only after E3a' ends: KV page 16 -> 128
+  (new flag --v2_page_size), --v2_max_num_seqs = max_concurrency, skip empty MIXED RPA kernels
+  (upstream U15).
+- Post-E3a' probe queue (each fix separable; every rollout probe 2 steps, seed 42, fp32 master,
+  lr 3e-5, padding cut 2048, fresh run dir, --stop_rule 0 --save_every 1000):
+  M1 baseline + clean trace: E3a' config (page 16, seqs 64, c32, PLE on chip), --xprof_at 1:60:3
+     (python tracer off). Also the same-config timing reference for E3b. Install 0009 first
+     (rl_cluster only, not in the jitted forward, so cache hits stay).
+  R1 seqs: as M1 with --v2_max_num_seqs 32 (isolates fix 2).
+  R2 page: as R1 with --v2_page_size 128 (R2 vs R1 isolates fix 1; one recompile).
+  R3 PLE+c48: R2's best page/seqs + --ple_host 1 --v2_device_size_gib 9.0 --max_concurrency 48
+     --v2_max_num_seqs 48 (R3 vs R2 isolates host PLE + concurrency).
+  R4 PLE+c64: as R3 with c64 / seqs 64.
+  M3 kernel bench (page 16/64/128, empty MIXED call) and M2 engine bench (seqs 4/16/32 x page
+  16/128 x max_num_seqs 64/32) run between rollout probes when scripts are ready; M4 host timing
+  via an rl-side wrapper. Winner (lowest warm step, same algorithm) becomes E3b's config.

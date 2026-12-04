@@ -321,3 +321,18 @@ Nothing pushed or filed.
   skipped by the dtype check and compared with the rollout sharding in their own memory kind.
   CPU test in `tests/models/gemma4/ple_host_test.py`; chip test at the step-10 window.
 - **Status:** local patch; candidate PR together with 0007 (host-memory PLE table). Not filed.
+
+## U15. Tunix / Tokamax: decode-only batches still launch the MIXED ragged paged attention kernel
+
+- **Project:** Tunix main @ 9fab907 (`tunix/models/.../paged_attention.py:124`, `:299-304`;
+  `experimental/generate/model_runner.py:808`) and Tokamax ragged paged attention
+  (`wrapper.py:828-832`).
+- **Observed (from the compiled HLO, analysis/decode_overhead.md section 4):** every decode
+  forward runs 70 RPA calls, 35 of them the MIXED case with no work (the batch is decode-only and
+  Tunix knows it statically), each paying page-table prefetch, VMEM zeroing and the schedule DMA.
+  Estimated 0.3-1.0 ms of a ~17 ms forward at 28-39 sequences.
+- **Expected:** a `decode_only` switch in Tokamax, or Tunix calling only the DECODE case when the
+  batch has no prefill.
+- **Related:** the sliding-window block starts at a 512-token block boundary
+  (`schedule.py:711`), loading 512-1,023 tokens for a 512 window (~1/3 extra sliding KV reads).
+- **Status:** candidate; to be priced by the M3 kernel benchmark after E3a'. Not filed.

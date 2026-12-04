@@ -101,6 +101,9 @@ arg_parser.add_argument("--v2_device_size_gib", type=float, default=0.0,
 arg_parser.add_argument("--v2_hbm_utilization", type=float, default=0.9,
                         help="vanilla_v2: fraction of HBM for weights + KV pool, like vLLM's.")
 arg_parser.add_argument("--v2_max_num_seqs", type=int, default=64)
+arg_parser.add_argument("--v2_page_size", type=int, default=16,
+                        help="Tokens per KV page (Tunix default 16); larger pages cut the attention "
+                        "kernel's DMA count (analysis/decode_overhead.md fix 1).")
 arg_parser.add_argument("--v2_host_size_gib", type=float, default=0.0,
                         help="vanilla_v2: host-RAM tier for KV pages evicted from the chip (prefix cache).")
 arg_parser.add_argument("--v2_prefix_caching", type=int, default=1,
@@ -375,6 +378,7 @@ rollout_config = base_rollout.RolloutConfig(
     rollout_vanilla_v2_server_mode=True,  # the agent loop's concurrent games share one batch
     rollout_vanilla_v2_hbm_utilization=args.v2_hbm_utilization,
     rollout_vanilla_v2_device_size_gib=args.v2_device_size_gib,
+    rollout_vanilla_v2_kv_cache_page_size=args.v2_page_size,
     rollout_vanilla_v2_max_num_seqs=args.v2_max_num_seqs,
     rollout_vanilla_v2_enable_prefix_caching=bool(args.v2_prefix_caching),
     rollout_vanilla_v2_host_size_gib=args.v2_host_size_gib,

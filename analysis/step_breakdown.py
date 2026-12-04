@@ -32,10 +32,12 @@ SCHED_STEPS = 8
 PROMPT = 512
 MAX_RESP = 11776
 PAGES, PAGE_TOK = 18204, 16
-# Gemma 4 E2B text config: 35 layers, 20 KV-shared, so 15 layers own KV: 3 global (1 KV head x 512)
-# and 12 sliding (1 KV head x 256, window 512). bf16 K and V.
-KV_GLOBAL_B = 3 * 2 * 512 * 2      # bytes per token, read over the whole context
-KV_SLIDING_B = 12 * 2 * 256 * 2    # bytes per token, read over the last 512 tokens
+# Gemma 4 E2B text config: 35 layers, 15 own KV (3 global, 12 sliding) and 20 reuse a lender's
+# cache, but every layer runs attention over its cache, so each forward reads KV in 7 global
+# layers (1 KV head x 512) and 28 sliding layers (1 KV head x 256, window 512). bf16 K and V.
+# (Was 3 and 12: counted only the layers that own KV; see analysis/decode_overhead.md section 3.)
+KV_GLOBAL_B = 7 * 2 * 512 * 2      # bytes per token, read over the whole context
+KV_SLIDING_B = 28 * 2 * 256 * 2    # bytes per token, read over the last 512 tokens
 SLIDING = 512
 # bytes, from model.safetensors of google/gemma-4-E2B-it (used when --safetensors is not given)
 DEFAULT_W = {"layers": 3.764e9, "embed_tokens": 0.805e9, "per_layer_model_projection": 0.028e9,
