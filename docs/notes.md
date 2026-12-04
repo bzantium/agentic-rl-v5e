@@ -68,3 +68,16 @@ back with `device_get` (sampler.py:1050). So there is no shared KV pool and no b
 agents: concurrency is bounded by how many 12,544-token caches fit next to the shared weights, and
 each call pays cache allocation and host round trips. gen_stats (events.py) measures the
 resulting tok/s from the 8x8 run on.
+
+## E3a' training stability and the dropped proposal A (repo note, not in the post)
+
+E3a''s per-step win rate wobbles by about one binomial SE (analysis/stability.py: detrended SD /
+SE at 64 games = 0.63-1.47 per decade), so single steps such as 56.2 % at 63 or 98.4 % at 71 are
+sampling noise, not instability. pg_clipfrac is 0 and the IS ratio 1.000 at every step (one update
+per rollout), grad_norm stays at 0.003-0.011, ||dA|| and ||dB|| at 0.021-0.025 per step, invalid
+strikes at 0.00-0.06 per game and entropy drifts down slowly (0.32 at the start, 0.247 at 79).
+The 10-step mean gained +17.2, +17.5, +7.9, +4.2, +1.9 and +0.5 points per decade to 72.2 % at
+60-69, which looked like a plateau set by the update size, and proposal A (LoRA lr 1e-4 constant
+from ckpt 60) was approved to test that. Then MA(70-79) rose to 78.3 % (+6.1) while the cosine
+schedule was still lowering the lr (about 2e-5 and falling), which weakens the update-size
+hypothesis, so A was dropped (owner, 2026-12-04 13:35 UTC) before it ran.

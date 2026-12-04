@@ -984,3 +984,10 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   0.021-0.023, ||dB|| 0.023-0.025, entropy 0.265 -> 0.247, grad_norm 0.0033-0.011. Step time
   213-316 s (70-78 mean ~262). Host avail 16.1 GiB. (Checked: train_metrics' train_step = step,
   lora_update_norms' train_step = step+1.)
+- Proposal A dropped (owner, 13:35): MA(70-79) rose to 78.3 % while the lr was decaying, which
+  weakens the update-size hypothesis; a stability paragraph went to docs/notes.md (repo, not the
+  post). e5_A_then_queues.sh (PID 484182) can't be edited live and A_HOLD alone would also skip the
+  queues (it exits before them), so: runs/A_HOLD created at 13:34 and scripts/e5_noA_queues.sh
+  started (PID 518052): waits for PID 484182 to exit, then, if E5_DONE exists, no E5_HOLD and no
+  e3ap_lrA dir, removes POST_E3AP_HOLD and starts post_e3ap_probes.sh, then post_e3ap_benches.sh.
+  E3a' and the E5 part are untouched. Order now: E3a' to 100 -> E5 -> probes M1, R1-R4 -> benches.
