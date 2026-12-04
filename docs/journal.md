@@ -720,8 +720,10 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
 - Step-5 switch, what happened (06:00-06:05):
   - P7 (train step, PLE on host): actor arguments 4.29 GiB (was 8.67). The 12,032-token remat
     variants all hit the persistent compile cache (2-3 s compiles, identical times 2.08 s), so the
-    remat setting did not reach the layers in that probe (model.config after qwix is not the
-    object the layers read); the one variant that did recompile, dots_with_no_batch_dims_saveable
+    remat setting did not change the compiled step for that shape, for a reason not found
+    (tests/remat_config_test.py shows model.config is the one object every layer reads, after qwix
+    too, and that the train_v5e build order puts checkpoint primitives into the LoRA gradient, so
+    the main runs do train with DECODER remat); the one variant that did recompile, dots_with_no_batch_dims_saveable
     at 6,144 tokens, needs 29.95 GiB of temporaries. Lighter remat does not fit at these lengths;
     dropped (the analysis put it at -10 s at best). 2 sequences per micro-step at 6,144: 0.99 s
     per sequence against ~1.0 for one, no gain.

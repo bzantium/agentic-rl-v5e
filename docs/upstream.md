@@ -289,8 +289,9 @@ Nothing pushed or filed.
   Adam moments are bfloat16. An Adam step is ~lr per element, while LoRA A's entries are ~1e-2,
   where bf16's spacing is ~6e-5, so A's updates round to zero: ||A10 - A5|| = 0.0016 against
   ||A|| = 78.0; B (initialized at 0) moves only while its entries stay tiny. Training metrics
-  match: clipfrac 0.0 every step, entropy flat at 0.31-0.32, grad_norm 0.007-0.018, policy ratio
-  never away from 1, and no learning (win rate MA10 21.6%, step 0 alone 25%). Nothing warns.
+  match: entropy flat at 0.31-0.32, grad_norm 0.007-0.018, and no learning (clipfrac 0.0 and a
+  ratio of 1 are structural here, not symptoms: one update per step, old logp fused as
+  stop_gradient of the current one), and no learning (win rate MA10 21.6%, step 0 alone 25%). Nothing warns.
   Repro: `tests/fp32_master_test.py` (CPU, toy model): 20 AdamW steps at lr 3e-6 change 0.2% of a
   bf16 adapter's A entries.
 - **Expected:** LoRA params (and the optimizer state) in fp32 by default, or a `param_dtype`
@@ -303,3 +304,20 @@ Nothing pushed or filed.
   checkpoint save and restore (`tests/fp32_master_test.py`).
 - **Status:** candidate issue (qwix: default LoRA params to fp32 or add `param_dtype`; Tunix: warn
   or keep fp32 masters). Not filed.
+
+## U14. Tunix: host-resident params make a LoRA vanilla_v2 rollout take its own weight copy
+
+- **Project:** Tunix main @ 9fab907, `tunix/rl/rl_cluster.py`, the weight placement decision
+  (`same_rollout_dtype` over every `nnx.Param`, then `_has_vanilla_v2_rollout_shardings`).
+- **Observed:** with the Gemma 4 per-layer-input table moved to pinned host memory (our patch
+  0007: uint32 pairs, 4.38 GiB freed), the actor sat at 4.34 GiB of HBM, but the rollout engine
+  then failed to allocate a 9 GiB KV pool ("Attempting to allocate 1.00G ... 709.10M free"). The
+  one host-resident leaf fails both the dtype check (uint32, not the rollout's bf16) and the
+  sharding check (memory kind pinned_host), so placement falls from SHARED to SEPARATE and the
+  rollout builds its own copy of the weights. Nothing says so.
+- **Expected:** params placed in host memory are read in place by actor and rollout alike and
+  should not decide the placement (or the decision should be logged).
+- **Fix here:** Tunix patch 0009 (`patches/tunix/0009-...`): `is_host_resident()`; such leaves are
+  skipped by the dtype check and compared with the rollout sharding in their own memory kind.
+  CPU test in `tests/models/gemma4/ple_host_test.py`; chip test at the step-10 window.
+- **Status:** local patch; candidate PR together with 0007 (host-memory PLE table). Not filed.
