@@ -742,3 +742,9 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   5M Python events, and no TPU plane in the converted trace. --xprof_at now sets
   python_tracer_level 0, host_tracer_level 1; the clean warm-decode traces come from the
   step-10 probes (fresh processes, step counter from 0, trace 60 s into step 1).
+- The step-5 resume (06:05) recompiled everything: decode stalled for whole minutes in kv_stats
+  and the step's rollout ran past 20 min. Patch 0007 edits tunix/models/gemma4/layers.py, which
+  shifts source lines in the HLO metadata, so every persistent-compile-cache key missed (step 0
+  costs ~1,360 s for the same reason); the first use of each train bucket (up to 6) compiles too.
+  One-time: later processes on the same sources hit the cache. Lesson: a mid-run switch that
+  patches Tunix sources costs a stop, a resume and a full recompile (~20 min), not 5 min.
