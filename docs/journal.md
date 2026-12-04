@@ -972,3 +972,9 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   over the keepalive at 12:23 UTC (get_runtime 12:23, execute_code 12:23 in session keepalive-rl2).
 - Second WSL restart (12:31 UTC, 21:31 KST, disk compaction); main kept the keepalive (12:32 UTC,
   session keepalive-main); runtime, E3a' and the queue unaffected; keepalive back with the agent at 12:33.
+- E3a' steps 60-69 (12:46): win 60.9, 71.9, 71.9, 56.2, 67.2, 76.6, 84.4, 79.7, 78.1, 75.0 %;
+  MA(60-69) 72.2 % (+0.5 over 50-59; steps 65-69 average 78.8 %). Invalid 0.00-0.06, repeats
+  0.08-0.23. ||dA|| 0.021-0.023, ||dB|| 0.023-0.025, entropy 0.293 -> 0.270, grad_norm
+  0.0036-0.011. Step time 256-301 s (mean ~274) except step 63, 1,407 s (stop at 63, resume and
+  recompile). Bookkeeping: stop_rule's n counts completed steps (n=k reports step k-1) and
+  lora_update_norms' train_step is step+1; gate.py step numbers are the game steps.
