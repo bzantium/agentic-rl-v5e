@@ -23,3 +23,52 @@ WHAT WAS RUN, AND WHAT TO LOOK AT IN THE TABLE.
 
 <!-- AUTO:failures -->
 <!-- /AUTO:failures -->
+
+<!-- AUTO:post -->
+### E3a': 100 steps, fp32 LoRA master, lr 3e-5 (results/raw/e3ap_v2)
+
+steps 0-99, games per step [64]
+
+| steps | mean win % | invalid / game | repeats / game | game length | mean step s |
+|---|---:|---:|---:|---:|---:|
+| 0-9 | 23.0 | 0.57 | 0.49 | 21.65 | 624 |
+| 10-19 | 40.2 | 0.10 | 0.20 | 20.69 | 376 |
+| 20-29 | 57.7 | 0.10 | 0.10 | 19.65 | 347 |
+| 30-39 | 65.6 | 0.07 | 0.04 | 19.30 | 326 |
+| 40-49 | 69.8 | 0.03 | 0.09 | 18.93 | 306 |
+| 50-59 | 71.7 | 0.03 | 0.14 | 19.11 | 280 |
+| 60-69 | 72.2 | 0.02 | 0.13 | 18.78 | 387 |
+| 70-79 | 78.3 | 0.01 | 0.07 | 18.13 | 267 |
+| 80-89 | 79.5 | 0.03 | 0.06 | 18.29 | 293 |
+| 90-99 | 83.0 | 0.03 | 0.03 | 17.55 | 477 |
+
+H4a: steps 0-4 18.8 % -> steps 16-20 49.4 % (+30.6 points)
+5-step means (context against the published curve): 26-30 59.4 %, 41-45 70.9 %, 95-99 85.0 %
+step time: sum over 100 steps 10.23 h (includes the compile of each process start, steps [0, 5, 63, 90]); warm steps median 310 s, min 213, max 466; warm steps 6-99 median 306 s; steps 50-99 median 278 s
+HBM peak (any step): 14.43 GiB of 15.75; host RSS at step end: 23.6-39.7 GiB
+resume events at steps: [5, 63, 90]
+train_metrics: pg_clipfrac max 0.0, IS ratio mean range 1.000-1.000, grad_norm 0.0033-0.0134, entropy first 0.314 last 0.271
+
+### E3a: bf16 LoRA control, lr 3e-6 (results/raw/e3a_v2)
+
+steps 0-11: mean win 21.2 %, steps 0-9 21.6 %, invalid / game 0.84
+
+### E5: 128 held-out games, base vs step-100 adapter (results/raw/e5_base, e5_final)
+
+| model | win % [95% Wilson] | wins / games | game length | invalid / game | repeats / game |
+|---|---:|---:|---:|---:|---:|
+| e5_base | 28.1 [21.1, 36.5] | 36 / 128 | 21.04 | 0.91 | 1.06 |
+| e5_final | 91.4 [85.3, 95.1] | 117 / 128 | 16.70 | 0.01 | 0.06 |
+
+boards 32 (seeds 10000000-10000031): adapter better on 29, worse on 1, tied 2
+
+### Rollout probes (2 steps each, E3a' config otherwise; results/raw/pq_*)
+
+| probe | change from M1 | step 1 s | HBM peak GiB | host RSS at step 0 end GiB |
+|---|---|---:|---:|---:|
+| pq_m1 | E3a' rollout config (max_num_seqs 64, page 16) | 397 | 14.37 | 31.0 |
+| pq_r1 | max_num_seqs 32 | none (killed in step 1) | 14.36 | 34.8 |
+| pq_r1b | max_num_seqs 32 (rerun, tcmalloc decommit) | 426 | 14.36 | 26.4 |
+| pq_r2 | max_num_seqs 32, page 128 | 273 | 14.36 | 26.8 |
+| pq_r3 | PLE on host, 9 GiB KV, 48 games in flight, page 128 | 291 | 14.08 | 27.6 |
+<!-- /AUTO:post -->

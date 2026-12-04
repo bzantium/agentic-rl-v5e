@@ -1,0 +1,1 @@
+--v2_device_size_gib 5.0 --max_concurrency 32 --v2_max_batched_tokens 4096 --train_completion_bucket 2048
