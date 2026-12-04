@@ -531,3 +531,7 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   after the fill live drops to 5-9k while cached pages (9-13k) are the wrong ones (hits ~10k per
   10 s window). HBM peak 14.33 GiB. analysis/kv_timeline.py writes kv_timeline.tsv per run
   (pool, live, cached, prefill, hits, preemptions, tok/s) for the figure.
+- Coordinator (00:50): also c32 at the 4,096 budget and one in-between concurrency (c48, 4,096)
+  for the knee where histories stop fitting; main-run setting = fastest warm step of all. Queue
+  r3t's bash killed by PID at 00:50 (its b8192 trainer left running); queue r3u: host tier
+  (`spd_v2_c64_host10`), `spd_v2_c32_b4096`, `spd_v2_c48_b4096`, then the PLE bench and vLLM retry.
