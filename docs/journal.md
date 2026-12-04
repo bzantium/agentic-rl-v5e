@@ -539,3 +539,11 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   required for HLO temporaries (16.37G) exceeds available HBM (15.75G)". An 8,192-token step
   does not fit beside the 5 GiB pool and the shared weights; 4,096 is the largest budget here.
   Error text in results/raw/spd_v2_c64_b8192/error.txt.
+- `spd_v2_c64_host10` (64 in flight, 4,096 budget, 5 GiB chip pool + 10 GiB host tier): steps
+  1338 / 414 s; step 1 = rollout 281 s + training 134 s. The host tier removes the re-prefill:
+  step 1 prefill 0.18M tokens (b4096: 3.89M), prefix hits 7.58M, host pages peak 16,182 of 36,408.
+  But it only ties c32 (407 s): after the first ~80 s (3,000 tok/s) generation settles at
+  ~800-1,100 tok/s, with live pages at 18,197 of 18,204 (the running requests alone fill the chip
+  pool) and 2 preemptions. Host RSS peak 33.5 GiB, HBM 14.21 GiB. So 64 games are now limited by
+  the chip pool holding the live set (plus swap-in traffic), not by re-prefill; a bigger chip pool
+  (PLE off the chip, ~9.3 GiB of KV) is the remaining lever if c32_b4096 / c48_b4096 don't win.
