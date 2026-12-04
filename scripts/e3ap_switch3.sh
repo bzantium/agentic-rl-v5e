@@ -6,8 +6,9 @@
 #  4. two 2-step rollout probes, PLE on host + 9 GiB KV pool: c48 and c64 (b4096), each with the
 #     fastest remat from P7 that peaks under 13.5 GiB
 #     (and train padding cut to 2048-token buckets, patch 0008)
+#     (each probe: a 4 s xprof trace 60 s into the warm step-1 rollout)
 #  5. resume E3a' (--resume 1) with the fastest config (warm step 1 time); if nothing ran, as before
-#   nohup setsid bash /content/rl/probe/e3ap_switch2.sh > /content/rl/runs/e3ap_switch2.out 2>&1 &
+#   nohup setsid bash /content/rl/probe/e3ap_switch3.sh > /content/rl/runs/e3ap_switch3.out 2>&1 &
 R=/content/rl/runs; P=/content/rl/probe; V=/content/rl/venv_latest
 L=$R/e3ap_switch.log; log() { echo "$(date -u +%FT%TZ) $*" | tee -a $L; }
 export JAX_COMPILATION_CACHE_DIR=/content/rl/.jax_cache
@@ -47,7 +48,7 @@ COMMON="--num_steps 2 --stop_rule 0 --eval_every 0 --save_every 1000 --seed 42 -
 for C in 48 64; do
   log "probe spd_v3_c${C}_ple start"
   env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libtcmalloc.so.4 T=2700 bash /content/rl/v5e/run.sh $R/spd_v3_c${C}_ple \
-    $COMMON --max_concurrency $C $REMAT
+    $COMMON --max_concurrency $C $REMAT --xprof_at 1:60:4
   log "probe spd_v3_c${C}_ple: $(tail -1 $R/spd_v3_c${C}_ple/stdout.log)"
 done
 BEST=$($V/bin/python - $R <<'PY'

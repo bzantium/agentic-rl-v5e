@@ -80,6 +80,9 @@ arg_parser.add_argument("--remat_policy", default="",
 arg_parser.add_argument("--train_completion_bucket", type=int, default=0,
                         help="> 0: cut each train micro-step's completion padding to its longest "
                         "sequence, rounded up to this many tokens (Tunix patch 0008; exact).")
+arg_parser.add_argument("--xprof_at", default="",
+                        help="STEP:DELAY_S:DUR_S: an xprof trace of DUR_S seconds, DELAY_S seconds after step "
+                        "STEP starts (rollout comes first in a step), into run_dir/xprof.")
 arg_parser.add_argument("--ple_host", type=int, default=0,
                         help="1: per-layer-input embedding table (4.38 GiB) in pinned host memory, rows "
                         "copied to the chip per token (Tunix patch 0007); frees that HBM for the KV pool.")
@@ -566,6 +569,24 @@ elif rl_engine.global_steps > 0:
 absl_logging.info("Starting training from global step %d", rl_engine.global_steps)
 t0 = time.time()
 events.instrument_step_end(rl_engine, learner)  # shared weights: no sync_weights marks a step's end
+if args.xprof_at:
+  def _xprof(step, delay, dur):
+    import threading  # pylint: disable=g-import-not-at-top
+    def run():
+      while events.step < step:
+        time.sleep(1)
+      time.sleep(delay)
+      d = os.path.join(args.run_dir, "xprof")
+      events.log("xprof_start", dir=d, dur_s=dur)
+      try:
+        jax.profiler.start_trace(d)
+        time.sleep(dur)
+        jax.profiler.stop_trace()
+        events.log("xprof_stop")
+      except Exception as e:  # pylint: disable=broad-except
+        events.log("xprof_error", error=f"{type(e).__name__}: {e}"[:300])
+    threading.Thread(target=run, daemon=True, name="xprof").start()
+  _xprof(*[float(x) for x in args.xprof_at.split(":")])
 events.install_train_metrics(rl_engine)  # loss, grad_norm, clipfrac, entropy, ||dA||, ||dB|| per update
 if args.stop_after_steps:
   events.stop_after(rl_engine, args.stop_after_steps)
