@@ -170,19 +170,20 @@ def games():
 
 
 def one_chip():
-  """The title's picture: the recipe's eight-chip host as faint outlines, one small chip doing the work,
-  the game it learns drawn on its die."""
+  """The title's picture as the move itself: v6e-8 (eight faint chips) to v5e-1 (one chip with the
+  game on its die), the names set large."""
   import layouts
   fig, ax, s = pk.cover_canvas("indigo", glow=(112, 44))
-  # the recipe's host: eight chips, faint, dashed
+  # v6e-8: eight chips, faint, dashed
   for i in range(8):
-    cx, cy = 12 + (i % 4) * 14, 24 + (1 - i // 4) * 16
+    cx, cy = 12 + (i % 4) * 14, 20 + (1 - i // 4) * 16
     ax.add_patch(FancyBboxPatch((cx, cy), 11, 11, boxstyle="round,pad=0,rounding_size=1",
                                 facecolor="none", edgecolor=s.ink2, lw=1.2, ls=(0, (3, 2)), alpha=0.6, zorder=2))
-  pk.cover_label(ax, s, 12, 17, "the recipe's TPU host", size=11, color=s.ink2)
-  # this run: one chip, package with pins, a die and two memory stacks
-  x, y, w = 92, 14, 46
-  for k in range(7):  # pins on all four sides
+  ax.text(12, 58, "v6e-8", fontsize=46, weight="bold", color=s.ink2, fontfamily=pk.SANS, ha="left", va="bottom", alpha=0.75)
+  ax.annotate("", xy=(88, 32), xytext=(72, 32), arrowprops=dict(arrowstyle="-|>", color=s.ink, lw=2.2, mutation_scale=22), zorder=3)
+  # v5e-1: one chip, package with pins, a die with the game board, two memory stacks
+  x, y, w = 100, 12, 40
+  for k in range(7):
     t = x + 6 + k * (w - 12) / 6
     ax.plot([t, t], [y - 3, y], color=s.ink2, lw=2, zorder=2, solid_capstyle="round")
     ax.plot([t, t], [y + w, y + w + 3], color=s.ink2, lw=2, zorder=2, solid_capstyle="round")
@@ -191,10 +192,10 @@ def one_chip():
     ax.plot([x + w, x + w + 3], [u, u], color=s.ink2, lw=2, zorder=2, solid_capstyle="round")
   ax.add_patch(FancyBboxPatch((x, y), w, w, boxstyle="round,pad=0,rounding_size=2.5",
                               facecolor=pk.shade(s.bg, 0.25), edgecolor=s.ink2, lw=1.5, zorder=3))
-  for hy in (y + 8, y + w - 18):  # memory stacks
+  for hy in (y + 8, y + w - 18):
     ax.add_patch(FancyBboxPatch((x + w - 13, hy), 7, 10, boxstyle="round,pad=0,rounding_size=1",
                                 facecolor=pk.shade(s.bg, 0.45), lw=0, zorder=4))
-  d, dx, dy = w - 21, x + 5, y + 10  # the die, with the game board on it
+  d, dx, dy = w - 21, x + 5, y + 10
   ax.add_patch(FancyBboxPatch((dx, dy), d, d, boxstyle="round,pad=0,rounding_size=1.5",
                               facecolor=pk.shade(s.bg, -0.45), lw=0, zorder=4))
   plane = {(c, r) for r, c in layouts.board(43_000_000)}
@@ -204,10 +205,10 @@ def one_chip():
       on = (i, j) in plane
       ax.add_patch(Rectangle((dx + 2 + i * c + 0.4, dy + 2 + (5 - j) * c + 0.4), c - 0.8, c - 0.8,
                              facecolor=s.accent if on else pk.shade(s.bg, -0.2), lw=0, zorder=5))
-  pk.cover_message(ax, s, 10, 76, "same game, same reward, a fraction of the hardware,\nand it still learns", size=18)
-  pk.cover_label(ax, s, x + 5, y + 4.5, "the game it learns", size=10, color=s.ink)
+  pk.cover_label(ax, s, x + 5, y + 4, "the game it learns", size=9, color=s.ink)
+  ax.text(x - 3, 58, "v5e-1", fontsize=46, weight="bold", color=s.ink, fontfamily=pk.SANS, ha="left", va="bottom")
+  pk.cover_message(ax, s, 10, 79, "same game, same reward, and it still learns", size=17)
   return fig
-
 
 if __name__ == "__main__" and "--one" in sys.argv:
   print(pk.save_cover(one_chip(), os.path.join(FIG, "cover_one_chip.png")))
