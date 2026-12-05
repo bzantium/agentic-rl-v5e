@@ -78,8 +78,12 @@ See [docs/known_issues.md](docs/known_issues.md) and the upstream notes in
 
 Built on [Tunix](https://github.com/google/tunix), JAX and the recipe in
 [windmaple/planestrike-gemma4-rl](https://github.com/windmaple/planestrike-gemma4-rl) (its
-license: rl/LICENSE.recipe). The Tunix changes are in [patches/tunix](patches/tunix); none is
-filed upstream yet.
+license: rl/LICENSE.recipe). The Tunix changes are in [patches/tunix](patches/tunix); 0001 to
+0005 are filed upstream as google/tunix [#3601](https://github.com/google/tunix/pull/3601),
+[#3602](https://github.com/google/tunix/pull/3602), [#3603](https://github.com/google/tunix/pull/3603),
+[#3604](https://github.com/google/tunix/pull/3604) and [#3605](https://github.com/google/tunix/pull/3605)
+(mapping in [docs/upstream.md](docs/upstream.md); the upstream versions have changed in review and
+differ from the patches the runs used), and 0006 to 0009 are not filed.
 
 ## References
 
@@ -89,4 +93,8 @@ filed upstream yet.
 
 ## License
 
-See [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). Code adapted from the recipe
+([windmaple/planestrike-gemma4-rl](https://github.com/windmaple/planestrike-gemma4-rl) @ 5d03937:
+`rl/train_v5e.py`, and the board layouts in `analysis/layouts.py`) stays under Apache-2.0, see
+[rl/LICENSE.recipe](rl/LICENSE.recipe); the patches in [patches/tunix](patches/tunix) follow
+Tunix's Apache-2.0. Gemma 4 weights have their own terms.
