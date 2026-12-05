@@ -28,7 +28,7 @@ Run tags: `vr-dff3` (first runtime, 2026-12-03 morning, probes), `a7` (`agrl-v5e
 
 Not in the repo: the E1 (b) and (c0) runs on vr-dff3 (LoRA actor + vLLM, vLLM weight load runs out
 of HBM). Their logs were lost with the first runtime; only the journal describes them. The post
-does not cite them.
+cites them from the journal (docs/results.md, "Dead ends the post narrates").
 
 ### Rollout engine configuration search (a7)
 

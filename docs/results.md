@@ -143,6 +143,7 @@ Hand-written; each line names its record.
 | same with Tunix `offload_to_cpu=True` | same tensor, same failure; Tunix skips vLLM offload (`rl_cluster.py` TODO) | docs/journal.md "Round 2" |
 | turn-taking (base parked on host, vLLM weights swapped out), pinned stack: `switch:to_train` | 6.30 s (KV free 0.003 + vLLM weights to host 3.85 + base to chip 2.45) | results/raw/e1e_naive/events.jsonl |
 | then the train step | RESOURCE_EXHAUSTED, about 18 GB of HLO temporaries against 15.75 GiB | results/raw/e1e_naive/events.jsonl (`crash`) |
-| turn-taking on the latest stack with the copy removed: first switch | trainer RSS 37.0 to 45.6 GB, MemAvailable 142 MiB, killed by the host guard | results/raw/e1e_naive_latest_try2_host_oom/hostguard.log, hostmon.log |
+| module-level `nnx.jit` LoRA gradient step at 2,048 tokens, latest stack | 18.66 GB temporaries (OOM); 3.25 GiB with the module donated | results/raw/latest_probes/p2_p4b_c2048_results.txt |
+| turn-taking on the latest stack with the copy removed (donated step, 2-game test): first switch | trainer RSS 37.0 to 45.6 GB, MemAvailable 142 MiB, killed by the host guard | results/raw/e1e_naive_latest_try2_host_oom/hostguard.log, hostmon.log |
 | vanilla_v2 first engine step on v5e | PydanticSerializationError in Tokamax's autotuning cache-miss log (no entry for TPU v5 lite); fixed by patch 0001 | docs/journal.md "Legacy vanilla out; vanilla_v2 first", patches/tunix/0001 |
 | Colab runtime losses on 2026-12-03 | three between 12:35 and 13:44 UTC; the main run spans runtimes a7 and b1 | docs/journal.md "Runtime lost" sections, docs/inventory.md |
