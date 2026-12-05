@@ -336,3 +336,13 @@ Nothing pushed or filed.
 - **Related:** the sliding-window block starts at a 512-token block boundary
   (`schedule.py:711`), loading 512-1,023 tokens for a 512 window (~1/3 extra sliding KV reads).
 - **Status:** candidate; to be priced by the M3 kernel benchmark after E3a'. Not filed.
+
+## Filing log (2026-12-05)
+
+google/tunix#3601-#3605 opened from branches on bzantium/tunix, then put back to draft for review
+on the fork (local /code-review twice, then the fork's Claude review workflow) and marked ready
+after two fix rounds. The upstream versions differ from `patches/tunix/0001-0005` (which are what
+the runs used): #3601 now wraps `nnx.jit` and donates only optimizer and accumulator; #3602 adds a
+reader-writer guard, a policy_version bump and a full-state sharding check; #3603 keeps passing a
+non-query `out_dtype`; #3604 raises on any LoRA leaf; #3605 checks the fixed size against the
+utilization headroom.
