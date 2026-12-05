@@ -328,6 +328,226 @@ def _tray():
   pk.cover_message(ax, s, 10, 82, "same game, same reward, and it still learns", size=17)
   return fig
 
+
+# ---- round 3: four ideas with no chip-vs-chip comparison ------------------------------------------
+
+def _plane(o, r, c):
+  """The recipe's 8-cell plane (the rule in layouts.board): a cross of five plus a three-cell tail,
+  orientation o around center (r, c). Cells are (row, col), row 0 at the top."""
+  tail = {0: [(r, c - 2), (r - 1, c - 2), (r + 1, c - 2)], 1: [(r + 2, c), (r + 2, c + 1), (r + 2, c - 1)],
+          2: [(r, c + 2), (r - 1, c + 2), (r + 1, c + 2)], 3: [(r - 2, c), (r - 2, c + 1), (r - 2, c - 1)]}[o]
+  return frozenset(tail + [(r, c), (r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)])
+
+
+def _sketch(artist, scale=1.0, length=60, randomness=12):
+  artist.set_sketch_params(scale, length, randomness)
+  return artist
+
+
+def _rot(pts, angle, cx, cy):
+  import math
+  a = math.radians(angle)
+  return [(cx + x * math.cos(a) - y * math.sin(a), cy + x * math.sin(a) + y * math.cos(a)) for x, y in pts]
+
+
+def _poly(ax, pts, z=4, **kw):
+  from matplotlib.patches import Polygon
+  p = Polygon(pts, closed=True, zorder=z, **kw)
+  ax.add_patch(p)
+  return p
+
+
+def paper_plane():
+  """D: the game's plane as a homemade paper airplane, gliding off a board drawn on squared paper."""
+  import numpy as np
+  fig, ax, s = pk.cover_canvas("paper")
+  for v in np.arange(0, 161, 4.5):  # the notebook's squares
+    ax.plot([v, v], [0, 90], color=s.line, lw=0.6, alpha=0.7, zorder=0)
+  for v in np.arange(0, 91, 4.5):
+    ax.plot([0, 160], [v, v], color=s.line, lw=0.6, alpha=0.7, zorder=0)
+  c, x0, y0 = 9.0, 13.5, 13.5  # the board: 6 x 6 of two notebook squares each
+  for k in range(7):
+    _sketch(ax.plot([x0 + k * c] * 2, [y0, y0 + 6 * c], color=s.ink2, lw=1.4, zorder=2)[0])
+    _sketch(ax.plot([x0, x0 + 6 * c], [y0 + k * c] * 2, color=s.ink2, lw=1.4, zorder=2)[0])
+  plane = _plane(1, 2, 3)
+  hits = {(1, 3), (2, 2), (2, 3), (3, 3), (4, 3)}
+  misses = {(0, 0), (1, 1), (3, 5), (5, 1), (2, 0), (0, 4)}
+  assert hits <= plane and not misses & plane
+  for (r, q) in hits:
+    _sketch(ax.add_patch(Rectangle((x0 + q * c + 1.2, y0 + (5 - r) * c + 1.2), c - 2.4, c - 2.4,
+                                   facecolor=s.accent, edgecolor=pk.shade(s.accent, -0.25), lw=1.0, zorder=3)), 0.8)
+  for (r, q) in misses:
+    cx, cy, h = x0 + q * c + c / 2, y0 + (5 - r) * c + c / 2, 2.2
+    for d in (1, -1):
+      _sketch(ax.plot([cx - h, cx + h], [cy - d * h, cy + d * h], color=s.ink, lw=1.6, zorder=3,
+                      solid_capstyle="round")[0], 0.6)
+  # the flight: a pencil dash from the board up to the plane
+  t = np.linspace(0, 1, 80)
+  px = (1 - t) ** 3 * 69 + 3 * (1 - t) ** 2 * t * 88 + 3 * (1 - t) * t ** 2 * 70 + t ** 3 * 104
+  py = (1 - t) ** 3 * 42 + 3 * (1 - t) ** 2 * t * 50 + 3 * (1 - t) * t ** 2 * 76 + t ** 3 * 62
+  _sketch(ax.plot(px, py, color=s.ink2, lw=1.4, ls=(0, (4, 3)), zorder=3)[0], 0.5)
+  # the paper airplane, nose up and to the right: two wings and the keel folded under
+  L, ang, cx, cy = 40, 18, 104, 56
+  N, B = (L, 0), (0, 0)
+  wing_up, wing_lo, keel = (2, 15), (6, -9), (5, -5)
+  edge = dict(edgecolor=pk.shade(s.accent, -0.45), lw=1.4, joinstyle="round")
+  _poly(ax, _rot([N, B, wing_lo], ang, cx, cy), z=5, facecolor=pk.shade(s.accent, -0.15), **edge)
+  _poly(ax, _rot([N, B, keel], ang, cx, cy), z=6, facecolor=pk.shade(s.accent, -0.35), **edge)
+  _poly(ax, _rot([N, B, wing_up], ang, cx, cy), z=7, facecolor=pk.shade(s.accent, 0.2), **edge)
+  _poly(ax, _rot([N, (0, 3.2), (L * 0.9, 0.25)], ang, cx, cy), z=7.5, facecolor=pk.shade(s.accent, 0.05), lw=0)
+  return fig
+
+
+def carry_on():
+  """E: a chip-sized carry-on, bulging, zipped over far more than it was made for."""
+  from matplotlib.path import Path
+  from matplotlib.patches import PathPatch
+  fig, ax, s = pk.cover_canvas("indigo", glow=(80, 46))
+  body = pk.shade(s.bg, 0.25)
+  x0, x1, y0, y1, bulge = 50, 110, 10, 52, 5
+  # what does not fit, behind the lid: a board corner, a stack of model layers, a wrench
+  bx, by, cc = 80, 47, 4.2
+  plane = _plane(1, 1, 2)
+  for i in range(6):
+    for j in range(6):
+      pts = _rot([(i * cc + .4, (5 - j) * cc + .4), (i * cc + cc - .4, (5 - j) * cc + .4),
+                  (i * cc + cc - .4, (5 - j) * cc + cc - .4), (i * cc + .4, (5 - j) * cc + cc - .4)], -14, bx, by)
+      _poly(ax, pts, z=1.6, facecolor=s.accent if (j, i) in plane else pk.shade(s.bg, -0.45), lw=0)
+  _poly(ax, _rot([(-1, -1), (6 * cc + 1, -1), (6 * cc + 1, 6 * cc + 1), (-1, 6 * cc + 1)], -14, bx, by), z=1.5,
+        facecolor=pk.shade(s.bg, -0.25), lw=0)
+  for k in range(4):  # model layers, fanned out of the gap
+    pts = _rot([(0, 0), (30, 0), (30, 4.2), (0, 4.2)], 16, 58 + k * 1.2, 47 + k * 5.4)
+    _poly(ax, pts, z=1.4 + k * 0.01, facecolor=pk.shade(s.ink2, -0.05 - 0.08 * k), edgecolor=s.bg, lw=1.2)
+  for w in (_rot([(0, -1.1), (22, -1.1), (22, 1.1), (0, 1.1)], 62, 76, 48),):  # the wrench
+    _poly(ax, w, z=1.7, facecolor=s.ink, lw=0)
+  wx, wy = _rot([(23, 0)], 62, 76, 48)[0]
+  ax.add_patch(Circle((wx, wy), 3.4, facecolor=s.ink, lw=0, zorder=1.7))
+  _poly(ax, _rot([(23.2, -1.3), (28, -1.3), (28, 1.3), (23.2, 1.3)], 62, 76, 48), z=1.75,
+        facecolor=pk.shade(s.bg, 0.05), lw=0)
+  # the bag: a bulging body with chip pins down its sides
+  P = [(x0, y0 + 3), (x0 - bulge, (y0 + y1) / 2), (x0, y1 - 3), (x0, y1), ((x0 + x1) / 2, y1 + 4), (x1, y1),
+       (x1, y1 - 3), (x1 + bulge, (y0 + y1) / 2), (x1, y0 + 3), (x1, y0), ((x0 + x1) / 2, y0 - 2.5), (x0, y0),
+       (x0, y0 + 3)]
+  codes = [Path.MOVETO] + [Path.CURVE3, Path.CURVE3, Path.LINETO] + [Path.CURVE3, Path.CURVE3] + [Path.LINETO] + \
+      [Path.CURVE3, Path.CURVE3] + [Path.LINETO] + [Path.CURVE3, Path.CURVE3, Path.LINETO]
+  ax.add_patch(PathPatch(Path(P, codes), facecolor=body, edgecolor=s.ink2, lw=1.6, zorder=3))
+  for k in range(6):
+    u = y0 + 7 + k * 6
+    off = bulge * (1 - ((u - (y0 + y1) / 2) / ((y1 - y0) / 2)) ** 2)
+    for side, xs in ((-1, x0), (1, x1)):
+      xe = xs + side * off * 0.5
+      ax.plot([xe, xe + side * 3], [u, u], color=s.ink2, lw=2, zorder=2, solid_capstyle="round")
+  # the zipper across the top, straining; the pull tab where it stopped
+  zy = y1 - 5
+  ax.plot([x0 + 3, x1 - 3], [zy, zy], color=pk.shade(s.bg, -0.3), lw=2.2, zorder=4)
+  for k in range(40):
+    zx = x0 + 4 + k * (x1 - x0 - 8) / 39
+    ax.plot([zx, zx], [zy - 0.9, zy + 0.9], color=pk.shade(s.bg, -0.3), lw=1.0, zorder=4)
+  box(ax, 90, zy - 7, 3.4, 7, s.ink, r=1.2, z=5)
+  # the handle and one strap, taped where its buckle gave up
+  ax.add_patch(FancyBboxPatch((72, y1 + 2.5), 16, 6, boxstyle="round,pad=0,rounding_size=3", facecolor="none",
+                              edgecolor=s.ink2, lw=3, zorder=2))
+  box(ax, 62, y0 - 2, 5, y1 - y0 + 5, pk.shade(s.bg, -0.2), r=0.8, z=3.5)
+  _bandaid(ax, s, 64.5, 28, 82, 13, 5, z=6)
+  for wx_ in (56, 104):
+    ax.add_patch(Circle((wx_, y0 - 3.5), 2.6, facecolor=pk.shade(s.bg, -0.45), edgecolor=s.ink2, lw=1.4, zorder=2))
+  for sx, sy, d in ((x0 - bulge - 4, 31, -1), (x1 + bulge + 4, 31, 1)):  # strain marks
+    for dy in (-6, 0, 6):
+      ax.plot([sx, sx + d * 3], [sy + dy, sy + dy * 1.25], color=s.ink2, lw=1.6, zorder=2, solid_capstyle="round")
+  return fig
+
+
+def learning():
+  """F: three games from early to late training on boards the recipe generates; strikes left under each."""
+  fig, ax, s = pk.cover_canvas("night", glow=(122, 40))
+  games = [  # (plane, hits, misses): a lost game of 23 strikes, a win in 18, a win in 10
+    (_plane(1, 2, 3), {(2, 2), (4, 4), (3, 3)},
+     {(0, 0), (0, 2), (0, 5), (1, 0), (1, 4), (2, 0), (2, 5), (3, 1), (3, 4), (4, 0), (5, 0), (5, 2), (5, 3), (5, 5),
+      (1, 2), (3, 0), (4, 5), (0, 3), (3, 5), (1, 5)}),
+    (_plane(0, 2, 3), {(1, 1), (1, 3), (2, 1), (2, 2), (2, 3), (2, 4), (3, 1), (3, 3)},
+     {(0, 0), (4, 4), (1, 2), (3, 2), (2, 5), (0, 3), (4, 2), (5, 1), (1, 4), (3, 4)}),
+    (_plane(3, 3, 3), {(1, 2), (1, 3), (1, 4), (2, 3), (3, 2), (3, 3), (3, 4), (4, 3)}, {(2, 2), (4, 4)}),
+  ]
+  c, gap = 6.2, 11
+  bw = 6 * c
+  xs = [80 - 1.5 * bw - gap + k * (bw + gap) for k in range(3)]
+  y0 = 22
+  for k, (x0, (plane, hits, misses)) in enumerate(zip(xs, games)):
+    assert hits <= plane and not misses & plane
+    for i in range(6):
+      for j in range(6):
+        x, y = x0 + i * c, y0 + (5 - j) * c
+        hit, miss = (j, i) in hits, (j, i) in misses
+        ax.add_patch(FancyBboxPatch((x + 0.4, y + 0.4), c - 0.8, c - 0.8, boxstyle="round,pad=0,rounding_size=0.8",
+                                    facecolor=s.accent if hit else s.line, lw=0, zorder=2))
+        if miss:
+          ax.add_patch(Circle((x + c / 2, y + c / 2), 0.9, facecolor=s.ink2, lw=0, zorder=3))
+    n = len(hits) + len(misses)  # strikes used, out of the 23 a game allows
+    sw = bw / 23
+    for t in range(23):
+      ax.add_patch(Rectangle((x0 + t * sw + 0.25, y0 - 6), sw - 0.5, 2.2, facecolor=s.ink2 if t < n else s.line,
+                             lw=0, zorder=2))
+    if k < 2:
+      ax.annotate("", xy=(x0 + bw + gap - 3, y0 + 3 * c), xytext=(x0 + bw + 3, y0 + 3 * c),
+                  arrowprops=dict(arrowstyle="-|>", color=s.ink2, lw=1.6, mutation_scale=16), zorder=3)
+  pk.cover_message(ax, s, 10, 79, "same game, same reward, and it still learns", size=17)
+  return fig
+
+
+def cardboard():
+  """G: a TPU made at the kitchen table: cardboard, tape, marker, a coin for a heat sink."""
+  import numpy as np
+  fig, ax, s = pk.cover_canvas("blueprint")
+  card, card_d, marker = "#c9a16b", "#a67c47", "#1d1a17"
+  tape = "#efe6c8"
+  ang, cx, cy, w = -5, 80, 44, 56
+  sq = lambda x, y, ww, hh: _rot([(x, y), (x + ww, y), (x + ww, y + hh), (x, y + hh)], ang, cx, cy)
+  # pins: bent wire, wobbly
+  for k in range(7):
+    t = -w / 2 + 7 + k * (w - 14) / 6
+    for a, b in (((t, w / 2), (t, w / 2 + 5)), ((t, -w / 2 - 5), (t, -w / 2)), ((w / 2, t), (w / 2 + 5, t)),
+                 ((-w / 2 - 5, t), (-w / 2, t))):
+      (p, q) = _rot([a, b], ang, cx, cy)
+      _sketch(ax.plot([p[0], q[0]], [p[1], q[1]], color=s.ink2, lw=2.2, zorder=2, solid_capstyle="round")[0], 0.7)
+  # the cut edge shows its corrugation, then the face
+  _poly(ax, sq(-w / 2 + 1.2, -w / 2 - 2.2, w, w), z=3, facecolor=card_d, lw=0)
+  _poly(ax, sq(-w / 2, -w / 2, w, w), z=4, facecolor=card, lw=0)
+  xx = np.linspace(-w / 2 + 1.2, w / 2 + 1.2, 60)
+  edge = _rot(list(zip(xx, -w / 2 - 1.1 + 0.7 * np.sin(xx * 2.2))), ang, cx, cy)
+  ax.plot(*zip(*edge), color=pk.shade(card_d, -0.25), lw=1.0, zorder=3.5)
+  # the marker: "TPU" and the board doodled under it
+  tx, ty = _rot([(-w / 2 + 6, w / 2 - 12)], ang, cx, cy)[0]
+  ax.text(tx, ty, "TPU", fontsize=40, weight="bold", color=marker, fontfamily="Ubuntu", rotation=ang + 2,
+          ha="left", va="center", zorder=6)
+  c, bx, by = 5.4, -w / 2 + 6, -w / 2 + 6
+  plane = _plane(1, 2, 2)
+  for (r, q) in plane:
+    _sketch(_poly(ax, sq(bx + q * c + 0.6, by + (5 - r) * c + 0.6, c - 1.2, c - 1.2), z=5,
+                  facecolor=s.accent, alpha=0.9, lw=0), 1.2)
+  for k in range(7):
+    for a, b in ((((bx + k * c), by), ((bx + k * c), by + 6 * c)), ((bx, by + k * c), (bx + 6 * c, by + k * c))):
+      (p, q) = _rot([a, b], ang, cx, cy)
+      _sketch(ax.plot([p[0], q[0]], [p[1], q[1]], color=marker, lw=1.5, zorder=5.5, solid_capstyle="round")[0], 1.0)
+  for (r, q) in {(0, 0), (1, 4), (3, 0), (5, 5), (0, 3)}:
+    assert (r, q) not in plane
+    mx, my = bx + q * c + c / 2, by + (5 - r) * c + c / 2
+    for d in (1, -1):
+      (p, q2) = _rot([(mx - 1.5, my - d * 1.5), (mx + 1.5, my + d * 1.5)], ang, cx, cy)
+      _sketch(ax.plot([p[0], q2[0]], [p[1], q2[1]], color=marker, lw=1.6, zorder=5.5)[0], 0.6)
+  # a coin for a heat sink, taped down; masking tape on two corners
+  ccx, ccy = _rot([(w / 2 - 10, -w / 2 + 11)], ang, cx, cy)[0]
+  ax.add_patch(Circle((ccx, ccy), 7, facecolor="#cfd3da", edgecolor="#9aa0aa", lw=1.6, zorder=6))
+  ax.add_patch(Circle((ccx, ccy), 5.4, facecolor="none", edgecolor="#aeb3bc", lw=1.0, zorder=6))
+  def strip(x, y, a, L, wd=5.5, z=7):
+    pts = [(-L / 2, -wd / 2)] + [(L / 2 + (0.6 if k % 2 else 0), -wd / 2 + k * wd / 6) for k in range(7)] + \
+          [(-L / 2 - (0.6 if k % 2 else 0), wd / 2 - k * wd / 6) for k in range(7)]
+    _poly(ax, _rot(pts, a, x, y), z=z, facecolor=tape, alpha=0.88, lw=0)
+  strip(ccx, ccy, ang + 30, 22)
+  for (u, v, a) in ((-w / 2, w / 2, ang - 45), (w / 2, w / 2, ang + 45)):
+    px_, py_ = _rot([(u, v)], ang, cx, cy)[0]
+    strip(px_, py_, a, 16)
+  return fig
+
 if __name__ == "__main__" and "--mem" in sys.argv:
   a = pk.save_cover(one_chip(), os.path.join(FIG, "cover_one_chip.png"))
   b = pk.save_cover(one_chip("sub"), os.path.join(FIG, "cover_one_chip_mem_sub.png"))
@@ -339,6 +559,20 @@ if __name__ == "__main__" and "--mem" in sys.argv:
 if __name__ == "__main__" and "--patched" in sys.argv:
   paths = [pk.save_cover(patched(v), os.path.join(FIG, f"cover_patched_{v}.png")) for v in "abc"]
   print(pk.contact_sheet(paths, os.path.join(FIG, "cover_patched_sheet.png"), title=TITLE))
+  sys.exit(0)
+
+if __name__ == "__main__" and "--ideas" in sys.argv:
+  fns = (("d", paper_plane), ("e", carry_on), ("f", learning), ("g", cardboard))
+  paths = [pk.save_cover(f(), os.path.join(FIG, f"cover_idea_{k}_{f.__name__}.png")) for k, f in fns]
+  # this round continues the lettering after A to C: contact_sheet letters with chr(65 + i), so shift
+  # chr in its module for this one call
+  import builtins
+  mod = sys.modules[pk.contact_sheet.__module__]
+  mod.chr = lambda n: builtins.chr(n + 3)
+  try:
+    print(pk.contact_sheet(paths, os.path.join(FIG, "cover_ideas_sheet.png"), title=TITLE))
+  finally:
+    del mod.chr
   sys.exit(0)
 
 if __name__ == "__main__" and "--one" in sys.argv:
