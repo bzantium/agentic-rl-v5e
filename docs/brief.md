@@ -125,7 +125,7 @@
      recipe from a v6e-8 to a v5e-1) (recommended)
   2. "The Same Weights, Twice: Fitting Agentic RL on One TPU v5e"
   3. "Can One v5e Chip Still Teach Gemma 4 to Play?"
-- **Cover idea:** (owner, 2026-12-05: match the title, no numbers) the recipe's TPU host as eight faint chips, one chip doing the work with the Plane Strike board on its die; message "the same game and reward on the smallest TPU, and it still learns".
+- **Cover idea:** (owner, 2026-12-05: match the title, no numbers) the recipe's TPU host as eight faint chips, one chip doing the work with the Plane Strike board on its die; message "same game, same reward, a fraction of the hardware, and it still learns".
 - **Out of scope:** any other chip: the post stays on one v5e-1 (a 32 GB v6e-1 was considered
   and rejected; at most one line says why); full fine-tuning on v5e (doesn't fit; no host-offload Adam); other games or
   models; turn-level credit assignment; Gemma 4 E4B; comparing against GPUs; tuning the recipe's

@@ -204,7 +204,7 @@ def one_chip():
       on = (i, j) in plane
       ax.add_patch(Rectangle((dx + 2 + i * c + 0.4, dy + 2 + (5 - j) * c + 0.4), c - 0.8, c - 0.8,
                              facecolor=s.accent if on else pk.shade(s.bg, -0.2), lw=0, zorder=5))
-  pk.cover_message(ax, s, 10, 76, "the same game and reward on the smallest TPU,\nand it still learns", size=18)
+  pk.cover_message(ax, s, 10, 76, "same game, same reward, a fraction of the hardware,\nand it still learns", size=18)
   pk.cover_label(ax, s, x + 5, y + 4.5, "the game it learns", size=10, color=s.ink)
   return fig
 
