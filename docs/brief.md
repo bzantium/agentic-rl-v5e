@@ -219,3 +219,4 @@
   give the configuration, v6e-8, 8x8 games, 11,776 tokens per game, but no step time, throughput
   or memory figures, so those comparisons are by configuration only).
 
+Cover decision (owner, 2026-12-05): v6e-8 to v5e-1 with 256 GB and 16 GB centered under the names (`analysis/cover.py --one`). The owner asked for the memory figures; this is an exception to the no-numbers cover rule for this post.
