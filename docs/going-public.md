@@ -25,12 +25,13 @@ Reproduce section and `patches/tunix/0002`, `0003`; those links 404 until the re
 
 - a mailmap: personal email -> `Minho Ryu <19511788+bzantium@users.noreply.github.com>` (the
   GitHub display name; author and committer dates are kept by filter-repo);
-- `--replace-text` and `--replace-message` with two literal rules: the personal address -> the noreply
-  address, and the real home directory -> `~`.
+- `--replace-text` and `--replace-message` with three literal rules, in order: the personal address
+  -> the noreply address, the real home directory -> `~`, and the provider's name -> `email` (an
+  earlier version of this file named it).
 
 The rule files and the script are outside the repo (they contain the address):
 `/tmp/claude-1000/s/332812244727/scratchpad/fr/{mailmap,replace.txt,scan.py,rewrite.sh}`. If the
-scratchpad is gone, recreate them from the two rules above.
+scratchpad is gone, recreate them from the rules above.
 
 ## Scan of the rewritten history
 
