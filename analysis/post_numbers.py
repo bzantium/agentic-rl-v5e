@@ -132,22 +132,6 @@ def e5():
   return out, res, boards
 
 
-def probes():
-  out = ["### Rollout probes (2 steps each, E3a' config otherwise; results/raw/pq_*; not cited in the post)", "",
-         "| probe | change from M1 | step 1 s | HBM peak GiB | host RSS at step 0 end GiB |",
-         "|---|---|---:|---:|---:|"]
-  desc = {"pq_m1": "E3a' rollout config (max_num_seqs 64, page 16)", "pq_r1": "max_num_seqs 32",
-          "pq_r1b": "max_num_seqs 32 (rerun, tcmalloc decommit)", "pq_r2": "max_num_seqs 32, page 128",
-          "pq_r3": "PLE on host, 9 GiB KV, 48 games in flight, page 128"}
-  for r, d in desc.items():
-    se = {e["step"]: e for e in jl(RAW / r / "events.jsonl") if e["event"] == "step_end"}
-    s1 = se.get(1, {}).get("global_step_time_s")
-    pk = max((e.get("hbm_peak_GiB", 0) for e in jl(RAW / r / "events.jsonl")), default=0)
-    out.append(f"| {r} | {d} | {s1:.0f} | {pk:.2f} | {se[0]['host_rss_GiB']:.1f} |" if s1 else
-               f"| {r} | {d} | none (killed in step 1) | {pk:.2f} | {se[0]['host_rss_GiB']:.1f} |")
-  return out
-
-
 def probe_result(name):
   """The RESULT line of a results/probe log (one JSON object)."""
   for l in open(PROBE / name):
@@ -267,15 +251,9 @@ def learning_detail(rows):
 
 def failures():
   cause = {
-    "pq_r1": ("killed by the host-RAM guard in step 1, at the xprof trace stop (host RAM ran out); step 0 is kept",
-              "archive/research-post/journal.md, b1 probes"),
-    "pq_r4": ("Colab runtime lost during step 0 (a Colab-side reclaim, not memory); no step finished",
-              "docs/inventory.md, archive/research-post/journal.md"),
     "e1e_naive_latest_try2_host_oom": ("vLLM time-sharing attempt: host RAM ran out at the first switch to training "
                                        "(vLLM weights parked on host next to the base); guard killed the trainer; "
                                        "the vLLM path was dropped", "hostguard.log in the run dir, archive/research-post/journal.md"),
-    "spd_v2_c64_b8192": ("out of HBM in step 0: an 8,192-token prefill budget does not fit beside the 5 GiB KV pool "
-                         "and the shared weights; 4,096 is the largest that fits", "error.txt in the run dir"),
   }
   out = ["### Failed and dead-end runs (kept in results/raw)", "",
          "| run | last step reached | crash text | cause | source |", "|---|---:|---|---|---|"]
@@ -302,8 +280,8 @@ def write(block):
 
 
 if __name__ == "__main__":
-  a, rows = main_run(); c, _ = control(); e, _, _ = e5(); pr = probes()
-  parts = [memory(), lora_delta(), a + learning_detail(rows), c, layouts(), e, pr, failures()]
+  a, rows = main_run(); c, _ = control(); e, _, _ = e5()
+  parts = [memory(), lora_delta(), a + learning_detail(rows), c, layouts(), e, failures()]
   block = "\n\n".join("\n".join(p) for p in parts)
   print(block)
   if "--write" in sys.argv:

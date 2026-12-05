@@ -1,7 +1,7 @@
 # Rebuild everything on a fresh Colab v5e-1 runtime after a runtime loss: latest-stack venv, the
 # Tunix fix branch over it, the recipe checkout, the model in /content/rl/hf (run.sh copies it to
-# /dev/shm), the host guards, and the folders the scripts expect. Upload first (from the laptop,
-# scripts/rebuild_runtime.sh): probe/{bootstrap_runtime.sh,p0_install_latest.sh,hostguard.sh,
+# /dev/shm), the host guards, and the folders the scripts expect. Upload first (README Reproduce
+# step 2): probe/{bootstrap_runtime.sh,p0_install_latest.sh,hostguard.sh,
 # hostmon.sh,tunix-v5e.tar.gz} and v5e/. Run on the runtime:
 #   nohup setsid bash /content/rl/probe/bootstrap_runtime.sh > /content/rl/runs/bootstrap.log 2>&1 &
 set -x

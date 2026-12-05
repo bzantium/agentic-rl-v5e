@@ -1294,3 +1294,21 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   removed. Kept against reader advice: the owner-approved closing line and heading.
 - Blog: commits on bzantium/bzantium.github.io#78 (branch agentic-rl-cover-h2), retitled to cover
   both. LinkedIn draft in brief.md (no earlier draft was saved in either repo).
+
+## Trim after the post (2026-12-05)
+
+- Post final on blog main (bbe9bff). Reference trace: the post links docs/results.md,
+  patches/tunix/0002 and 0003, and README#reproduce; every number comes from the AUTO:post block or
+  the hand table "Dead ends the post narrates" in docs/results.md. Table in docs/trim.md
+  (committed first on branch trim-after-post).
+- 383 tracked files, 24.2 MB -> keep 115 (4.1 MB), archive 80 (4.5 MB), delete 188 (15.6 MB).
+  Deleted: unchosen covers, the rollout config search and superseded runs, gen_calls and kv_stats of
+  kept runs, queue and one-off scripts, uncited analysis. Archived: notes, inventory, and the runs
+  and analysis docs/upstream.md cites (upstream-evidence/).
+- post_numbers.py drops the rollout-probe table and failed rows of runs no longer in results/raw;
+  no post number changed. rl/train_v5e.py left byte-identical (tunix_md5_baseline covers it).
+- Verify: pytest (pipeline test) passed; post_numbers.py output equals the AUTO block; post_figs.py
+  and cover.py --one regenerate identical figures; check_secrets.sh shows only the known harmless
+  hits; README Reproduce step 1 dry-run (patches 0001-0008 apply on 9fab9073, tarball builds);
+  every post and README link resolves on the branch.
+- docs/going-public.md and docs/trim.md stay in docs/ until the history rewrite, then move here.

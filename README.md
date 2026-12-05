@@ -22,8 +22,8 @@ TPU v5e-1.
 
 One training run (not repeated). Every number, with the file it came from, is in
 [docs/results.md](docs/results.md) (`python3 analysis/post_numbers.py`), along with the setup, the
-software versions and the failed and dead-end runs; what exists and what was planned but never
-measured is in [docs/inventory.md](docs/inventory.md).
+software versions and the dead ends the post narrates. [What's here](#whats-here) maps each part
+of the post to its script and raw files.
 
 ## Reproduce
 
@@ -62,6 +62,25 @@ The held-out evaluation is the same command with `--eval_only 1` on step 0 (base
 100 checkpoint (`--resume 1`); see scripts/e5_then_queues_b.sh. Steps 0-4 of the recorded run used
 the default padding (the `--train_completion_bucket 2048` cut in switch_flags_step5.txt started at
 step 5).
+
+## What's here
+
+| post section | script | raw files |
+|---|---|---|
+| 256 GB in the recipe, 16 on my chip (memory figure) | results/probe/p1_param_budget.py, p2_load_actor.py, p4_lora_train_step.py, p4b_step_memory.py (run by p_run.sh) | results/probe/p0_env.txt, p1_param_budget.txt, p2_*.log, p4_r16_c1024.log, p4b_c*.log |
+| LoRA fit the model, then vLLM had nowhere to go | (logs lost with the first runtime) | archive/research-post/journal.md "Round 2" |
+| Taking turns, and a copy I never asked for | rl/train_v5e.py, rl/timeshare.py; results/probe/p_latest_batch.sh | results/raw/e1e_naive, results/raw/latest_probes |
+| Three runtimes in an hour, then the host ran out | scripts/hostguard.sh, hostmon.sh | results/raw/e1e_naive_latest_try2_host_oom |
+| Stop moving the weights | rl/split_step.py; patches/tunix/0001-0008 | results/raw/e3ap_v2 (engine ready, HBM peak) |
+| Ten steps that went nowhere | rl/train_v5e.py (bf16 adapter); analysis/lora_delta.py | results/raw/e3a_v2, analysis/out/e3a_lora_delta_5_10.txt |
+| 83% in training, 91% on games it never saw | rl/fp32_master.py; scripts/e3ap_resume_c.sh, e5_then_queues_b.sh; analysis/layouts.py | results/raw/e3ap_v2, e5_base, e5_final; analysis/out/layouts.txt |
+| Ten hours, three restarts | scripts/e3ap_resume_c.sh | results/raw/e3ap_v2/events.jsonl |
+
+Numbers: `analysis/post_numbers.py` -> docs/results.md. Figures: `analysis/post_figs.py` and
+`analysis/cover.py --one` -> docs/figures/. The two run scripts are records of what ran on the
+runtime; the probe and bench queues they start afterwards were removed in the trim
+([docs/trim.md](docs/trim.md)). Working notes, the review records and runs the post does not cite
+(kept for [docs/upstream.md](docs/upstream.md)) are in [archive/research-post/](archive/research-post/).
 
 ## Development
 
