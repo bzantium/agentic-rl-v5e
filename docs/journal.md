@@ -1251,3 +1251,18 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
 - Dead-end records added to results.md ("Dead ends the post narrates"); vLLM (b)/(c0) cited from
   the journal (logs lost). Fresh reader on the new draft: reads straight through. Checker: order of
   the copy fix, the runtime-loss cause, the dropped retry and the resume causes corrected.
+
+## 2026-12-05 New cover: cardboard TPU with a paper plane (owner pick H2)
+
+- Owner wanted the "poor man" idea in the picture rather than in text. Rounds on the cover page:
+  A to C (band-aids on the v5e chip, a ghosted v6e-8, an eight-socket board), then D to G with no
+  chip comparison (paper plane, overpacked carry-on, three games across training, cardboard TPU),
+  then H1/H2 combining G and D. Owner picked H2.
+- H2: cardboard chip with "TPU" in marker, tape, a coin for a heat sink, the board doodled on it
+  (a plane layout the recipe's generator makes; misses off the plane), an orange paper plane taking
+  off from a hit along a dashed path, on squared paper. No numbers, no message line.
+- `analysis/cover.py --one` now writes docs/figures/cover.png (H2); the old cover is `--one-v5e`;
+  every candidate round has its own flag. The blog's cover is a single PNG with no dark pair.
+- Surface change (owner): H2's cream matched the 12/6 post's cover next to it. Three surfaces drawn
+  (green cutting mat, pale blue drafting pad, dark slate) and checked beside the 12/6 card; owner
+  picked H2a, the green cutting mat with a ruler edge. `--one` renders it; H2 stays as `--takeoff`.

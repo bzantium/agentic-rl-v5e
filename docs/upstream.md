@@ -346,3 +346,19 @@ the runs used): #3601 now wraps `nnx.jit` and donates only optimizer and accumul
 reader-writer guard, a policy_version bump and a full-state sharding check; #3603 keeps passing a
 non-query `out_dtype`; #3604 raises on any LoRA leaf; #3605 checks the fixed size against the
 utilization headroom.
+
+Follow-ups to the gemini-code-assist review (2026-12-05), one small commit per branch, replies in
+each inline thread:
+- #3601 `ae59cc3`: `_frozen_base_variables` takes `nnx.Module`; the step wrappers are typed with
+  `ParamSpec` (`Concatenate[nnx.Module, P]`, `Callable[P, _R]`). Two older comments were on the
+  removed `_JittedStep` / `_jit_lora_steps` and were answered as outdated.
+- #3602 `f406018`: the rollout lock's per-thread mode is a `threading.local` subclass starting at
+  `None` (no `getattr`). Not changed, with a reply: the `isinstance(value, jax.Array)` fallback
+  (unchecked leaves keep `SEPARATE`), and the `getattr` calls in `_eval_actor` (moved unchanged from
+  main). The `reinitialize_cache` comment was already addressed in b7e90e0.
+- #3603: no comments.
+- #3604 `04c4e0f`: gate/up grouped by `keys[:-2]` (the MLP block), no `str()` on the suffix,
+  paths typed as `tuple[str | int, ...]`.
+- #3605 `bc6f796`: `resolve_max_device_size_gib` rejects bool and non-real values like
+  `RolloutConfig`; tests add True, False, np.True_, "4". No call-site negative check: the function
+  already raises on negative, inf and NaN and is tested.
