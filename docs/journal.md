@@ -1226,3 +1226,18 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
 - README: KV-page row removed, patch set 0001-0008 stated, Reproduce copies the switch flags.
 - brief and plan: engine speed-up thread closed. Moving state files to archive/ waits for the
   owner's go-public decision.
+
+## 2026-12-05 Experiments-stage review (round 4), repo round R1, PR re-review
+
+- Experiments review (no runs possible): KV page-size sentence had the probe setup wrong (max_num_seqs
+  32 vs 64, both 32 games in flight) and lost the allocator caveat; sentence cut from the post and
+  parked. "29 of 32 boards" counted repeated layouts (22 distinct); clause cut. Stale engine-speed
+  plan threads closed in brief/plan (R1).
+- R1 (research-repo fix mode): see docs/reviews/R1/summary.md. Open for the owner: local home path
+  in commit e6e9c93 and the personal email in commit and patch headers (history rewrite before going
+  public); archive/ move at go-public time.
+- Blog PR #75 /code-review (medium): repo private (links 404 until public, owner decision); median
+  310 s (warm steps), 47 GiB, leave-one-out baseline wording fixed; unused cover candidates kept in
+  the image folder as the blog-post skill asks.
+- LinkedIn and X drafts written (Gate B). Preview themes and phone width not checked locally:
+  headless Chrome hangs on this machine; owner checks on the Mac.
