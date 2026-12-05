@@ -1241,3 +1241,13 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   the image folder as the blog-post skill asks.
 - LinkedIn and X drafts written (Gate B). Preview themes and phone width not checked locally:
   headless Chrome hangs on this machine; owner checks on the Mac.
+
+## 2026-12-05 Restructure: the walls in the order they were hit (owner request)
+
+- Owner: the post lacked the story of the struggle. Approved structure: vLLM has no room, taking
+  turns finds the nnx.jit copy (fixed first by donation), the host runs out of RAM, stop moving the
+  weights (vanilla_v2 sharing; split step replaces donation), the adapter that did not move,
+  results with the runtime losses in one paragraph. Facts only, no first-person feelings.
+- Dead-end records added to results.md ("Dead ends the post narrates"); vLLM (b)/(c0) cited from
+  the journal (logs lost). Fresh reader on the new draft: reads straight through. Checker: order of
+  the copy fix, the runtime-loss cause, the dropped retry and the resume causes corrected.
