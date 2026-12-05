@@ -1,6 +1,8 @@
 """The post's cover candidates (1600 x 900, no title, one message), from the run's own numbers.
 
-    .venv/bin/python analysis/cover.py      # docs/figures/cover_<name>.png and docs/figures/covers.png
+    .venv/bin/python analysis/cover.py --one   # the post's cover: docs/figures/cover.png (H2)
+    .venv/bin/python analysis/cover.py         # first-round candidates; other rounds: --v2, --mem,
+                                               # --one-v5e, --patched, --ideas, --takeoff
 """
 import json
 import os
@@ -510,7 +512,7 @@ def learning():
 def _cardboard_chip(ax, s, cx, cy, w, ang=-5):
   """A TPU made at the kitchen table, centered at (cx, cy), w wide: cardboard with a corrugated cut
   edge, wire pins, "TPU" and the board in marker, a taped coin for a heat sink. Drawn for w = 56;
-  other widths scale. Returns the board's center (where a plane takes off)."""
+  other widths scale. Returns the center of one hit cell (where a plane takes off)."""
   import numpy as np
   f = w / 56
   card, card_d, marker = "#c9a16b", "#a67c47", "#1d1a17"
@@ -560,7 +562,7 @@ def _cardboard_chip(ax, s, cx, cy, w, ang=-5):
   strip(ccx, ccy, ang + 30, 22 * f)
   for (u, v, a) in ((-w / 2, w / 2, ang - 45), (w / 2, w / 2, ang + 45)):
     strip(*R([(u, v)])[0], a, 16 * f)
-  return R([(bx + 3 * c, by + 3 * c)])[0]
+  return R([(bx + 3.5 * c, by + 3.5 * c)])[0]  # center of the right-wing hit, row 2 col 3
 
 
 def _takeoff(ax, s, start, tail, color, z=6.5):
@@ -630,8 +632,12 @@ if __name__ == "__main__" and "--takeoff" in sys.argv:
   print(pk.contact_sheet(paths, os.path.join(FIG, "cover_takeoff_sheet.png"), title=TITLE, letters=False))
   sys.exit(0)
 
-if __name__ == "__main__" and "--one" in sys.argv:
+if __name__ == "__main__" and "--one-v5e" in sys.argv:  # the cover before 2026-12-05: v6e-8 to v5e-1
   print(pk.save_cover(one_chip("sub"), os.path.join(FIG, "cover_one_chip.png")))
+  sys.exit(0)
+
+if __name__ == "__main__" and "--one" in sys.argv:  # the post's cover (owner pick 2026-12-05: H2)
+  print(pk.save_cover(takeoff("2"), os.path.join(FIG, "cover.png")))
   sys.exit(0)
 
 if __name__ == "__main__" and "--v2" in sys.argv:

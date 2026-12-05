@@ -125,7 +125,7 @@
      recipe from a v6e-8 to a v5e-1) (recommended)
   2. "The Same Weights, Twice: Fitting Agentic RL on One TPU v5e"
   3. "Can One v5e Chip Still Teach Gemma 4 to Play?"
-- **Cover idea:** (owner, 2026-12-05: match the title, no numbers) the recipe's TPU host as eight faint chips, one chip doing the work with the Plane Strike board on its die; names v6e-8 and v5e-1 set large; message "same game, same reward, and it still learns".
+- **Cover idea:** (superseded by the cover decision below: H2, cardboard TPU and paper plane) (owner, 2026-12-05: match the title, no numbers) the recipe's TPU host as eight faint chips, one chip doing the work with the Plane Strike board on its die; names v6e-8 and v5e-1 set large; message "same game, same reward, and it still learns".
 - **Out of scope:** any other chip: the post stays on one v5e-1 (a 32 GB v6e-1 was considered
   and rejected; at most one line says why); full fine-tuning on v5e (doesn't fit; no host-offload Adam); other games or
   models; turn-level credit assignment; Gemma 4 E4B; comparing against GPUs; tuning the recipe's
@@ -219,4 +219,4 @@
   give the configuration, v6e-8, 8x8 games, 11,776 tokens per game, but no step time, throughput
   or memory figures, so those comparisons are by configuration only).
 
-Cover decision (owner, 2026-12-05): v6e-8 to v5e-1 with 256 GB and 16 GB centered under the names (`analysis/cover.py --one`). The owner asked for the memory figures; this is an exception to the no-numbers cover rule for this post.
+Cover decision (owner, 2026-12-05, final): H2, a cardboard TPU chip ("TPU" in marker, taped, a coin taped on as a heat sink, the Plane Strike board doodled on it) with an orange paper plane taking off from a hit along a dashed path, on squared paper (`analysis/cover.py --one`, docs/figures/cover.png). It replaces the v6e-8 to v5e-1 cover (now `--one-v5e`). The cover has no numbers and no message line, so the earlier memory-figure exception to the no-numbers rule no longer applies; the only word is the marker "TPU".
