@@ -1,7 +1,7 @@
 # Upstream bugs and gaps
 
 Gate B priority (user, 2026-12-03): U6 as a PR (now branch commit fcafb7aa), U1 as a PR, U3 as an issue then a merge-on-sync
-PR if ours works, U2 as a design issue later, U4 as a vllm-tpu issue. Nothing filed yet.
+PR if ours works, U2 as a design issue later, U4 as a vllm-tpu issue. Filed 2026-12-05: google/tunix#3601-#3605 (see the table).
 
 Found during this run; nothing has been filed. Each entry: project and version, what happens,
 where, the workaround here, whether it still reproduces upstream, and a proposed fix.
@@ -16,11 +16,11 @@ Nothing pushed or filed.
 
 | Patch | Commit | Entry | Status |
 |---|---|---|---|
-| 0001 paged_attention: leave out_dtype to Tokamax when it is the query dtype | 854211ad | U8 | PR ready |
-| 0002 peft_trainer: jit LoRA steps with the frozen base as input only | fcafb7aa | U6 | PR ready |
-| 0003 rl_cluster: share a LoRA actor's weights with a colocated vanilla_v2 rollout | f1bff0dd | U10 | PR ready |
-| 0004 gemma4 vLLM mapping: match whole path elements, not substrings | 1a844094 | U1 | PR ready |
-| 0005 vanilla_v2: optional fixed KV cache size per device | 28b32e10 | U11 | PR ready |
+| 0001 paged_attention: leave out_dtype to Tokamax when it is the query dtype | 854211ad | U8 | google/tunix#3603 |
+| 0002 peft_trainer: jit LoRA steps with the frozen base as input only | fcafb7aa | U6 | google/tunix#3601 |
+| 0003 rl_cluster: share a LoRA actor's weights with a colocated vanilla_v2 rollout | f1bff0dd | U10 | google/tunix#3602 |
+| 0004 gemma4 vLLM mapping: match whole path elements, not substrings | 1a844094 | U1 | google/tunix#3604 |
+| 0005 vanilla_v2: optional fixed KV cache size per device | 28b32e10 | U11 | google/tunix#3605 |
 | 0006 agentic RL: train micro-batches smaller than one group | a726061a | U12 | CPU test passes; chip check pending |
 
 ## U1. Tunix: Gemma 4 vLLM mapping splits LoRA tensors as if they were the fused kv weight
