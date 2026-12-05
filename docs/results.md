@@ -132,3 +132,17 @@ boards 32 (seeds 10000000-10000031): adapter better on 29, worse on 1, tied 2
 | e1e_naive_latest_try2_host_oom | none done | none | vLLM time-sharing attempt: host RAM ran out at the first switch to training (vLLM weights parked on host next to the base); guard killed the trainer; the vLLM path was dropped | results/raw/e1e_naive_latest_try2_host_oom/events.jsonl; hostguard.log in the run dir, docs/journal.md |
 | spd_v2_c64_b8192 | none done | HLO temporaries 16.37G > 15.75G | out of HBM in step 0: an 8,192-token prefill budget does not fit beside the 5 GiB KV pool and the shared weights; 4,096 is the largest that fits | results/raw/spd_v2_c64_b8192/events.jsonl; error.txt in the run dir |
 <!-- /AUTO:post -->
+
+## Dead ends the post narrates
+
+Hand-written; each line names its record.
+
+| what | number | source |
+|---|---|---|
+| LoRA actor + vLLM rollout, real-weight init: vLLM weight load fails at `language_model.layers.26.mlp.down_proj.weight` | 22 MB HBM free, actor holding 8.71 GiB | docs/journal.md "Round 2" (run logs lost with runtime vr-dff3) |
+| same with Tunix `offload_to_cpu=True` | same tensor, same failure; Tunix skips vLLM offload (`rl_cluster.py` TODO) | docs/journal.md "Round 2" |
+| turn-taking (base parked on host, vLLM weights swapped out), pinned stack: `switch:to_train` | 6.30 s (KV free 0.003 + vLLM weights to host 3.85 + base to chip 2.45) | results/raw/e1e_naive/events.jsonl |
+| then the train step | RESOURCE_EXHAUSTED, about 18 GB of HLO temporaries against 15.75 GiB | results/raw/e1e_naive/events.jsonl (`crash`) |
+| turn-taking on the latest stack with the copy removed: first switch | trainer RSS 37.0 to 45.6 GB, MemAvailable 142 MiB, killed by the host guard | results/raw/e1e_naive_latest_try2_host_oom/hostguard.log, hostmon.log |
+| vanilla_v2 first engine step on v5e | PydanticSerializationError in Tokamax's autotuning cache-miss log (no entry for TPU v5 lite); fixed by patch 0001 | docs/journal.md "Legacy vanilla out; vanilla_v2 first", patches/tunix/0001 |
+| Colab runtime losses on 2026-12-03 | three between 12:35 and 13:44 UTC; the main run spans runtimes a7 and b1 | docs/journal.md "Runtime lost" sections, docs/inventory.md |
