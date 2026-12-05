@@ -135,6 +135,58 @@
   of the model nobody asked for; One set of weights for training and for playing; The adapter that
   did not move; From 23% to 83% in 100 steps (curve + E5); Five minutes a step; How it was measured;
   What carries over. Style: optimization journey (walls) ending in the payoff. About 2,100 words.
+- **Structure update (2026-12-05, story rewrite, owner direction):** the post is rebuilt as a
+  first-person story of getting the recipe onto one chip, each wall in the order it was hit and its
+  fix told inside it. Feelings only as short plain sentences on facts from the journal; nothing
+  invented. Spine: optimization journey told as a struggle, one investigation section (the vanishing
+  runtimes and the host RAM). About 2,500 words.
+
+  | section | job |
+  |---|---|
+  | opening (hook) + TL;DR | "The recipe had 256 GB of TPU memory. I had 16, and the model wouldn't even load."; Google's recipe on a v6e-8; the motive (owner): wanted to reproduce it, a v6e-8 was too expensive, Colab Pro lists v6e but none was ever available, so one v5e; the post follows the walls in order |
+  | 256 GB in the recipe, 16 on my chip | the game (thinking mode, one strike tool call per turn), GRPO's two phases, 52 GiB vs 15.75, the fp32 load fails at 15.69 GiB; memory figure as the map; one "how it was measured" line |
+  | LoRA fit the model, then vLLM had nowhere to go | bf16 base + LoRA r16; vLLM's own copy stops with 22 MB left; Tunix's offload flag skips vLLM |
+  | Taking turns, and a copy I never asked for | the 6.3 s switch works, then the train step wants about 18 GB of temporaries; temporaries that don't grow with length are a copy; nnx.jit returns the base; donation fixes it |
+  | Three runtimes in an hour, then the host ran out | runtimes vanish (three between 12:35 and 13:44 UTC, 23 requests over 1 h 50 min for the next); the idle guess fails; a host-RAM guard catches the first switch at 142 MiB free; probably what took the third runtime |
+  | Stop moving the weights | one shared copy between trainer and vanilla_v2; split step replaces donation; one game per micro-step (8-game group asked for 31 GB); Tokamax logging patch; 14.07 / 14.43 GiB; fixes filed as google/tunix#3601-#3605 |
+  | Ten steps that went nowhere | the first real run flat at about 21%; checkpoints show A barely moved; bf16 rounding; fp32 master + lr 3e-5 (not tested apart); step-20 check passed |
+  | 83% in training, 91% on games it never saw | curve; honest comparison with Google's run (about 95% after 100 steps, full fp32 on v6e-8; starting points 9.4% text / about 21% chart vs 23%); ahead to step 45 (read off the published chart); held-out 91.4% vs 28.1%; for one chip and a small LoRA adapter a result to be happy with |
+  | Ten hours, three restarts, and the last compute units | about five minutes a step; planned stops at 5 and 63, runtime lost at step 95 after about 24 h, resumed from 90; the Colab Pro compute units used up by the end |
+  | One chip, most of the way | three compact lessons, then the close (owner, option 1): "The recipe said eight chips. I had one, a Colab Pro subscription and a few patches, and it got most of the way there. Not having the hardware a tutorial uses is a reason to try, not a reason to skip it."; repo link |
+  | Further reading | links |
+
+- **Announcement draft (LinkedIn, 2026-12-05, story rewrite; not posted):**
+
+```
+Hook option A:
+The recipe had 256 GB of TPU memory. I had 16, and the model wouldn't even load.
+
+Hook option B:
+Google's tutorial needed eight TPU chips. I could get one, and the model wouldn't even load on it.
+
+Post (with hook B):
+
+Google's tutorial needed eight TPU chips. I could get one, and the model wouldn't even load on it.
+
+In November, Google published a recipe that teaches Gemma 4 to play a small Battleship-like game with reinforcement learning. It ran on a TPU v6e-8.
+
+I wanted to run it myself. Renting a v6e-8 was too expensive for a side project. Colab Pro lists v6e too, but I never got one. So I settled on what I could get: a single, older v5e chip.
+
+Getting it to fit took one wall after another. The hardest one: training and playing the game each wanted their own copy of the model, and the chip only had room for one. So now they share it.
+
+Then the run trained for ten steps and learned nothing. The updates were so small that the low-precision weights rounded almost all of them away.
+
+After 100 steps it had learned. On games it never trained on, the trained model wins 91%, up from 28%. Google's full fine-tune on eight chips got further. For one chip and a small adapter, I'm happy with that. The fixes to Google's Tunix library are now PRs upstream.
+
+The tutorial used eight chips. I had one, a Colab Pro subscription and a few patches, and it got most of the way there. Not having the hardware is a reason to try, not to skip it.
+
+The whole story, wall by wall, with the code:
+📝 https://bzantium.github.io/posts/agentic-rl-v5e/
+💻 https://github.com/bzantium/agentic-rl-v5e
+
+#TPU #JAX #ReinforcementLearning
+```
+
 - **Published:** not yet; **Announced:** not yet
 
 ## Gate A

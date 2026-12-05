@@ -1266,3 +1266,31 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
 - Surface change (owner): H2's cream matched the 12/6 post's cover next to it. Three surfaces drawn
   (green cutting mat, pale blue drafting pad, dark slate) and checked beside the 12/6 card; owner
   picked H2a, the green cutting mat with a ruler edge. `--one` renders it; H2 stays as `--takeoff`.
+
+## 2026-12-05 Story rewrite (owner request)
+
+- Owner (Korean, paraphrased): make the post smell human, built on the story of struggling through
+  it, with how each problem got solved along the way; restructure. Earlier owner notes kept: read
+  straight through, few side comparisons, verification in the repo behind one link. Also approved:
+  results name Google's further run (about 95% after 100 steps, full fp32 fine-tune on a v6e-8)
+  against ours (83.0% training MA(90-99), 91.4% held-out) and call ours a result to be happy with
+  for one chip and a small adapter; the Colab Pro subscription and its compute units used up; the
+  ending "Eight chips are optional" in place of the three-lessons heading.
+- Outline in brief.md ("Structure update, story rewrite"). Human moments only from this journal:
+  the fp32 load failing, the walls in the order hit, three runtimes lost between 12:35 and 13:44 UTC
+  and 23 requests over 1 h 50 min before the fourth, the host guard at 142 MiB, the flat bf16 run,
+  the fp32 restart's donate-twice crash, planned stops at 5 and 63 and the runtime loss at 95, the
+  google/tunix PRs #3601-#3605, compute units used up.
+- Blog work rides on the cover PR (bzantium/bzantium.github.io#78, branch agentic-rl-cover-h2) so
+  cover and text land together.
+- Owner-provided (2026-12-05, via the coordinator), for the post's opening: the motive is personal.
+  The owner read Google's post and wanted to reproduce it; renting a v6e-8 on Google Cloud was too
+  expensive for them. Colab Pro lists TPU v6e, but a v6e runtime was never available whenever they
+  tried, so they decided to try a single v5e-1. No price is stated in the post.
+- Reader rounds 0-3 (independent subagents on the rendered text, rounds 1-3 with the LinkedIn draft;
+  docs/reviews/S/). Changes: donation and sharing explained in plain terms, HBM and XLA defined,
+  runtime timeline cut and the section now leads into the shared-weights fix, the 5-step comparison
+  with the published curve cut (starting points kept in one sentence), "I thought ... It wasn't."
+  removed. Kept against reader advice: the owner-approved closing line and heading.
+- Blog: commits on bzantium/bzantium.github.io#78 (branch agentic-rl-cover-h2), retitled to cover
+  both. LinkedIn draft in brief.md (no earlier draft was saved in either repo).
