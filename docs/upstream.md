@@ -3,7 +3,9 @@
 Gate B priority (user, 2026-12-03): U6 as a PR (now branch commit fcafb7aa), U1 as a PR, U3 as an issue then a merge-on-sync
 PR if ours works, U2 as a design issue later, U4 as a vllm-tpu issue. Filed 2026-12-05: google/tunix#3601-#3605 (see the table).
 
-Found during this run; nothing has been filed. Each entry: project and version, what happens,
+Found during this run. Runs named below (`e1a_v2_*`, `pq_*`) and `analysis/decode_overhead.md`
+are under `archive/research-post/upstream-evidence/` since the trim (docs/trim.md); the rest is
+in the tree. Each entry: project and version, what happens,
 where, the workaround here, whether it still reproduces upstream, and a proposed fix.
 
 ## Tunix fix branch
@@ -327,7 +329,7 @@ Nothing pushed or filed.
 - **Project:** Tunix main @ 9fab907 (`tunix/models/.../paged_attention.py:124`, `:299-304`;
   `experimental/generate/model_runner.py:808`) and Tokamax ragged paged attention
   (`wrapper.py:828-832`).
-- **Observed (from the compiled HLO, analysis/decode_overhead.md section 4):** every decode
+- **Observed (from the compiled HLO, archive/research-post/upstream-evidence/analysis/decode_overhead.md section 4):** every decode
   forward runs 70 RPA calls, 35 of them the MIXED case with no work (the batch is decode-only and
   Tunix knows it statically), each paying page-table prefetch, VMEM zeroing and the schedule DMA.
   Estimated 0.3-1.0 ms of a ~17 ms forward at 28-39 sequences.
