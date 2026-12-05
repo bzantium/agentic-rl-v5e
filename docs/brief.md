@@ -152,7 +152,7 @@
   | Ten steps that went nowhere | the first real run flat at about 21%; checkpoints show A barely moved; bf16 rounding; fp32 master + lr 3e-5 (not tested apart); step-20 check passed |
   | 83% in training, 91% on games it never saw | curve; honest comparison with Google's run (about 95% after 100 steps, full fp32 on v6e-8; starting points 9.4% text / about 21% chart vs 23%); ahead to step 45 (read off the published chart); held-out 91.4% vs 28.1%; for one chip and a small LoRA adapter a result to be happy with |
   | Ten hours, three restarts, and the last compute units | about five minutes a step; planned stops at 5 and 63, runtime lost at step 95 after about 24 h, resumed from 90; the Colab Pro compute units used up by the end |
-  | Eight chips are optional | three compact lessons, then the close: "The recipe said eight chips. One chip, a Colab Pro subscription and a few patches got most of the way there. If the hardware in a tutorial is out of reach, that is where the work starts, not where it ends."; repo link |
+  | One chip, most of the way | three compact lessons, then the close (owner, option 1): "The recipe said eight chips. I had one, a Colab Pro subscription and a few patches, and it got most of the way there. Not having the hardware a tutorial uses is a reason to try, not a reason to skip it."; repo link |
   | Further reading | links |
 
 - **Announcement draft (LinkedIn, 2026-12-05, story rewrite; not posted):**
@@ -178,7 +178,7 @@ Then the run trained for ten steps and learned nothing. The updates were so smal
 
 After 100 steps it had learned. On games it never trained on, the trained model wins 91%, up from 28%. Google's full fine-tune on eight chips got further. For one chip and a small adapter, I'm happy with that. The fixes to Google's Tunix library are now PRs upstream.
 
-I didn't have the hardware the tutorial used. One chip, a Colab Pro subscription and a few patches got most of the way there anyway.
+The tutorial used eight chips. I had one, a Colab Pro subscription and a few patches, and it got most of the way there. Not having the hardware is a reason to try, not to skip it.
 
 The whole story, wall by wall, with the code:
 📝 https://bzantium.github.io/posts/agentic-rl-v5e/
