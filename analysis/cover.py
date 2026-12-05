@@ -1,8 +1,8 @@
 """The post's cover candidates (1600 x 900, no title, one message), from the run's own numbers.
 
-    .venv/bin/python analysis/cover.py --one   # the post's cover: docs/figures/cover.png (H2)
+    .venv/bin/python analysis/cover.py --one   # the post's cover: docs/figures/cover.png (H2a)
     .venv/bin/python analysis/cover.py         # first-round candidates; other rounds: --v2, --mem,
-                                               # --one-v5e, --patched, --ideas, --takeoff
+                                               # --one-v5e, --patched, --ideas, --takeoff, --h2-surfaces
 """
 import json
 import os
@@ -729,8 +729,8 @@ if __name__ == "__main__" and "--one-v5e" in sys.argv:  # the cover before 2026-
   print(pk.save_cover(one_chip("sub"), os.path.join(FIG, "cover_one_chip.png")))
   sys.exit(0)
 
-if __name__ == "__main__" and "--one" in sys.argv:  # the post's cover (owner pick 2026-12-05: H2)
-  print(pk.save_cover(takeoff("2"), os.path.join(FIG, "cover.png")))
+if __name__ == "__main__" and "--one" in sys.argv:  # the post's cover (owner pick 2026-12-05: H2a)
+  print(pk.save_cover(takeoff_surface("a"), os.path.join(FIG, "cover.png")))
   sys.exit(0)
 
 if __name__ == "__main__" and "--v2" in sys.argv:

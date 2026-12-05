@@ -1263,3 +1263,6 @@ donated step (`--donate_model`) replaces them every step. Plan row E1A.
   off from a hit along a dashed path, on squared paper. No numbers, no message line.
 - `analysis/cover.py --one` now writes docs/figures/cover.png (H2); the old cover is `--one-v5e`;
   every candidate round has its own flag. The blog's cover is a single PNG with no dark pair.
+- Surface change (owner): H2's cream matched the 12/6 post's cover next to it. Three surfaces drawn
+  (green cutting mat, pale blue drafting pad, dark slate) and checked beside the 12/6 card; owner
+  picked H2a, the green cutting mat with a ruler edge. `--one` renders it; H2 stays as `--takeoff`.
