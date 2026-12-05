@@ -600,6 +600,84 @@ def cardboard():
   _cardboard_chip(ax, s, 80, 44, 56)
   return fig
 
+
+# ---- H2 surfaces: the 12/6 post's cover sits next to this one on cream with orange, so H2 moves off
+# cream. Each surface keeps the plotkit Surface roles; the plane's orange moves off the 12/6 orange.
+
+SURF_H2 = {
+  "a": pk.Surface("cutting mat", bg="#2f5e4e", ink="#f3f1ea", ink2="#cfe2d8", line="#4f7d6c",
+                  accent="#ff9a5c", accent2="#cfe2d8", glow="", note="green self-healing craft mat"),
+  "b": pk.Surface("drafting pad", bg="#eef4fb", ink="#14243c", ink2="#4a6489", line="#c3d7ef",
+                  accent="#f08537", accent2="#4a6489", glow="", note="pale blue engineering pad"),
+  "c": pk.Surface("slate", bg="#262b31", ink="#eeeeea", ink2="#a9aeb5", line="#353b43",
+                  accent="#ffb36b", accent2="#a9aeb5", glow="", note="dark slate desk"),
+}
+
+
+def _mat(ax, s):
+  """A self-healing cutting mat: a fine grid, a brighter line every five squares, a 45 degree guide,
+  and a ruler along the bottom edge."""
+  import numpy as np
+  step = 4.5
+  for v in np.arange(0, 161, step):
+    major = round(v / step) % 5 == 0
+    ax.plot([v, v], [0, 90], color=pk.shade(s.line, 0.25) if major else s.line, lw=0.9 if major else 0.6, zorder=0)
+  for v in np.arange(0, 91, step):
+    major = round(v / step) % 5 == 0
+    ax.plot([0, 160], [v, v], color=pk.shade(s.line, 0.25) if major else s.line, lw=0.9 if major else 0.6, zorder=0)
+  ax.plot([92, 160], [0, 68], color=pk.shade(s.line, 0.25), lw=0.8, zorder=0)
+  ax.plot([110, 160], [0, 50], color=pk.shade(s.line, 0.25), lw=0.8, ls=(0, (6, 4)), zorder=0)
+  for i, v in enumerate(np.arange(step, 160, step)):  # the ruler: ticks up from the bottom, numbers every five
+    major = (i + 1) % 5 == 0
+    ax.plot([v, v], [0, 3.2 if major else 1.8], color=s.ink2, lw=1.0, zorder=0.5)
+    if major and 8 <= v <= 152:
+      ax.text(v, 4.4, str((i + 1) // 5 * 5), fontsize=8, color=s.ink2, fontfamily=pk.MONO, ha="center", va="bottom",
+              zorder=0.5)
+
+
+def takeoff_surface(kind="a"):
+  """H2 on another surface. a: green cutting mat. b: pale blue drafting pad. c: dark slate."""
+  s = SURF_H2[kind]
+  fig, ax, s = pk.cover_canvas(s)
+  if kind == "a":
+    _mat(ax, s)
+  elif kind == "b":
+    _notebook(ax, s)
+  else:  # slate: a soft pool of light where the chip sits
+    from matplotlib.patches import Ellipse
+    for r in range(80, 10, -3):
+      ax.add_patch(Ellipse((58, 44), 2 * r, 1.4 * r, facecolor="#ffffff", alpha=0.008, lw=0, zorder=0))
+  start = _cardboard_chip(ax, s, 46, 40, 46)
+  tail = (98, 56)
+  _takeoff(ax, s, start, tail, s.ink)
+  _paper_airplane(ax, s, *tail, 46, 28, z=8)
+  return fig
+
+
+def _beside_previous(paths, prev, out, titles):
+  """The home page's Recent Posts as it would look: this post's card above the 12/6 card, cover beside
+  the title, one column per candidate."""
+  import matplotlib.pyplot as plt
+  from matplotlib.image import imread
+  fig = plt.figure(figsize=(16.72, 4.6), dpi=100)
+  fig.patch.set_facecolor("#808080")
+  im_prev = imread(prev)
+  for k, p in enumerate(paths):
+    for row, (img, title) in enumerate(((imread(p), titles[0]), (im_prev, titles[1]))):
+      x, y = 0.015 + k * 0.33, 0.5 - row * 0.47
+      card = fig.add_axes((x, y, 0.315, 0.43)); card.set_xticks([]); card.set_yticks([])
+      card.set_facecolor("#ffffff")
+      for sp in card.spines.values():
+        sp.set_visible(False)
+      th = fig.add_axes((x + 0.006, y + 0.03, 0.135, 0.37)); th.imshow(img); th.axis("off")
+      card.text(0.47, 0.5, title, fontsize=9.5, weight="bold", color="#16161a", fontfamily=pk.SANS, va="center",
+                ha="left", wrap=True, transform=card.transAxes)
+    fig.text(0.015 + k * 0.33 + 0.005, 0.99, "H2" + "abc"[k], fontsize=10, weight="bold", color="#ffffff",
+             fontfamily=pk.SANS, va="top")
+  fig.savefig(out, dpi=100, facecolor=fig.get_facecolor())
+  plt.close(fig)
+  return out
+
 if __name__ == "__main__" and "--mem" in sys.argv:
   a = pk.save_cover(one_chip(), os.path.join(FIG, "cover_one_chip.png"))
   b = pk.save_cover(one_chip("sub"), os.path.join(FIG, "cover_one_chip_mem_sub.png"))
@@ -630,6 +708,21 @@ if __name__ == "__main__" and "--ideas" in sys.argv:
 if __name__ == "__main__" and "--takeoff" in sys.argv:
   paths = [pk.save_cover(takeoff(v), os.path.join(FIG, f"cover_takeoff_h{v}.png")) for v in "12"]
   print(pk.contact_sheet(paths, os.path.join(FIG, "cover_takeoff_sheet.png"), title=TITLE, letters=False))
+  sys.exit(0)
+
+if __name__ == "__main__" and "--h2-surfaces" in sys.argv:
+  import textwrap
+  from PIL import Image
+  paths = [pk.save_cover(takeoff_surface(k), os.path.join(FIG, f"cover_h2{k}.png")) for k in "abc"]
+  sheet = pk.contact_sheet(paths, os.path.join(FIG, "cover_h2_surfaces_sheet.png"), title=TITLE, letters=False)
+  blog = os.path.expanduser("~/project/bzantium.github.io/img/posts/20261206/cover-dials.png")
+  prev_title = "A Steadier, Cheaper Judge: Gemini Decision 1 on Human Preference Pairs"
+  wrap = lambda t: "\n".join(textwrap.wrap(t, 26))
+  row = _beside_previous(paths, blog, os.path.join(FIG, "cover_h2_beside_prev.png"), [wrap(TITLE), wrap(prev_title)])
+  a, b = Image.open(sheet).convert("RGB"), Image.open(row).convert("RGB")
+  both = Image.new("RGB", (max(a.width, b.width), a.height + b.height), (128, 128, 128))
+  both.paste(a, (0, 0)); both.paste(b, (0, a.height)); both.save(sheet)
+  print(sheet)
   sys.exit(0)
 
 if __name__ == "__main__" and "--one-v5e" in sys.argv:  # the cover before 2026-12-05: v6e-8 to v5e-1
