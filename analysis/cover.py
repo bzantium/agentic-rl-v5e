@@ -357,6 +357,27 @@ def _poly(ax, pts, z=4, **kw):
   return p
 
 
+def _paper_airplane(ax, s, cx, cy, L, ang, z=5):
+  """A folded paper airplane in the accent color, tail at (cx, cy), L long, nose turned ang degrees up."""
+  k = L / 40
+  N, B = (L, 0), (0, 0)
+  wing_up, wing_lo, keel = (2 * k, 15 * k), (6 * k, -9 * k), (5 * k, -5 * k)
+  edge = dict(edgecolor=pk.shade(s.accent, -0.45), lw=1.4, joinstyle="round")
+  _poly(ax, _rot([N, B, wing_lo], ang, cx, cy), z=z, facecolor=pk.shade(s.accent, -0.15), **edge)
+  _poly(ax, _rot([N, B, keel], ang, cx, cy), z=z + 1, facecolor=pk.shade(s.accent, -0.35), **edge)
+  _poly(ax, _rot([N, B, wing_up], ang, cx, cy), z=z + 2, facecolor=pk.shade(s.accent, 0.2), **edge)
+  _poly(ax, _rot([N, (0, 3.2 * k), (L * 0.9, 0.25 * k)], ang, cx, cy), z=z + 2.5, facecolor=pk.shade(s.accent, 0.05),
+        lw=0)
+
+
+def _notebook(ax, s, step=4.5):
+  import numpy as np
+  for v in np.arange(0, 161, step):
+    ax.plot([v, v], [0, 90], color=s.line, lw=0.6, alpha=0.7, zorder=0)
+  for v in np.arange(0, 91, step):
+    ax.plot([0, 160], [v, v], color=s.line, lw=0.6, alpha=0.7, zorder=0)
+
+
 def paper_plane():
   """D: the game's plane as a homemade paper airplane, gliding off a board drawn on squared paper."""
   import numpy as np
@@ -386,15 +407,7 @@ def paper_plane():
   px = (1 - t) ** 3 * 69 + 3 * (1 - t) ** 2 * t * 88 + 3 * (1 - t) * t ** 2 * 70 + t ** 3 * 104
   py = (1 - t) ** 3 * 42 + 3 * (1 - t) ** 2 * t * 50 + 3 * (1 - t) * t ** 2 * 76 + t ** 3 * 62
   _sketch(ax.plot(px, py, color=s.ink2, lw=1.4, ls=(0, (4, 3)), zorder=3)[0], 0.5)
-  # the paper airplane, nose up and to the right: two wings and the keel folded under
-  L, ang, cx, cy = 40, 18, 104, 56
-  N, B = (L, 0), (0, 0)
-  wing_up, wing_lo, keel = (2, 15), (6, -9), (5, -5)
-  edge = dict(edgecolor=pk.shade(s.accent, -0.45), lw=1.4, joinstyle="round")
-  _poly(ax, _rot([N, B, wing_lo], ang, cx, cy), z=5, facecolor=pk.shade(s.accent, -0.15), **edge)
-  _poly(ax, _rot([N, B, keel], ang, cx, cy), z=6, facecolor=pk.shade(s.accent, -0.35), **edge)
-  _poly(ax, _rot([N, B, wing_up], ang, cx, cy), z=7, facecolor=pk.shade(s.accent, 0.2), **edge)
-  _poly(ax, _rot([N, (0, 3.2), (L * 0.9, 0.25)], ang, cx, cy), z=7.5, facecolor=pk.shade(s.accent, 0.05), lw=0)
+  _paper_airplane(ax, s, 104, 56, 40, 18)
   return fig
 
 
@@ -494,58 +507,95 @@ def learning():
   return fig
 
 
-def cardboard():
-  """G: a TPU made at the kitchen table: cardboard, tape, marker, a coin for a heat sink."""
+def _cardboard_chip(ax, s, cx, cy, w, ang=-5):
+  """A TPU made at the kitchen table, centered at (cx, cy), w wide: cardboard with a corrugated cut
+  edge, wire pins, "TPU" and the board in marker, a taped coin for a heat sink. Drawn for w = 56;
+  other widths scale. Returns the board's center (where a plane takes off)."""
   import numpy as np
-  fig, ax, s = pk.cover_canvas("blueprint")
+  f = w / 56
   card, card_d, marker = "#c9a16b", "#a67c47", "#1d1a17"
   tape = "#efe6c8"
-  ang, cx, cy, w = -5, 80, 44, 56
-  sq = lambda x, y, ww, hh: _rot([(x, y), (x + ww, y), (x + ww, y + hh), (x, y + hh)], ang, cx, cy)
-  # pins: bent wire, wobbly
-  for k in range(7):
-    t = -w / 2 + 7 + k * (w - 14) / 6
-    for a, b in (((t, w / 2), (t, w / 2 + 5)), ((t, -w / 2 - 5), (t, -w / 2)), ((w / 2, t), (w / 2 + 5, t)),
-                 ((-w / 2 - 5, t), (-w / 2, t))):
-      (p, q) = _rot([a, b], ang, cx, cy)
-      _sketch(ax.plot([p[0], q[0]], [p[1], q[1]], color=s.ink2, lw=2.2, zorder=2, solid_capstyle="round")[0], 0.7)
+  R = lambda pts: _rot(pts, ang, cx, cy)
+  sq = lambda x, y, ww, hh: R([(x, y), (x + ww, y), (x + ww, y + hh), (x, y + hh)])
+  for i in range(7):  # pins: bent wire, wobbly
+    t = -w / 2 + 7 * f + i * (w - 14 * f) / 6
+    for a, b in (((t, w / 2), (t, w / 2 + 5 * f)), ((t, -w / 2 - 5 * f), (t, -w / 2)),
+                 ((w / 2, t), (w / 2 + 5 * f, t)), ((-w / 2 - 5 * f, t), (-w / 2, t))):
+      (p, q) = R([a, b])
+      _sketch(ax.plot([p[0], q[0]], [p[1], q[1]], color=s.ink2, lw=2.2 * f, zorder=2, solid_capstyle="round")[0], 0.7)
   # the cut edge shows its corrugation, then the face
-  _poly(ax, sq(-w / 2 + 1.2, -w / 2 - 2.2, w, w), z=3, facecolor=card_d, lw=0)
+  _poly(ax, sq(-w / 2 + 1.2 * f, -w / 2 - 2.2 * f, w, w), z=3, facecolor=card_d, lw=0)
   _poly(ax, sq(-w / 2, -w / 2, w, w), z=4, facecolor=card, lw=0)
-  xx = np.linspace(-w / 2 + 1.2, w / 2 + 1.2, 60)
-  edge = _rot(list(zip(xx, -w / 2 - 1.1 + 0.7 * np.sin(xx * 2.2))), ang, cx, cy)
-  ax.plot(*zip(*edge), color=pk.shade(card_d, -0.25), lw=1.0, zorder=3.5)
+  xx = np.linspace(-w / 2 + 1.2 * f, w / 2 + 1.2 * f, 60)
+  ax.plot(*zip(*R(list(zip(xx, -w / 2 - 1.1 * f + 0.7 * f * np.sin(xx / f * 2.2))))), color=pk.shade(card_d, -0.25),
+          lw=1.0, zorder=3.5)
   # the marker: "TPU" and the board doodled under it
-  tx, ty = _rot([(-w / 2 + 6, w / 2 - 12)], ang, cx, cy)[0]
-  ax.text(tx, ty, "TPU", fontsize=40, weight="bold", color=marker, fontfamily="Ubuntu", rotation=ang + 2,
+  tx, ty = R([(-w / 2 + 6 * f, w / 2 - 12 * f)])[0]
+  ax.text(tx, ty, "TPU", fontsize=40 * f, weight="bold", color=marker, fontfamily="Ubuntu", rotation=ang + 2,
           ha="left", va="center", zorder=6)
-  c, bx, by = 5.4, -w / 2 + 6, -w / 2 + 6
+  c, bx, by = 5.4 * f, -w / 2 + 6 * f, -w / 2 + 6 * f
   plane = _plane(1, 2, 2)
   for (r, q) in plane:
-    _sketch(_poly(ax, sq(bx + q * c + 0.6, by + (5 - r) * c + 0.6, c - 1.2, c - 1.2), z=5,
+    _sketch(_poly(ax, sq(bx + q * c + 0.6 * f, by + (5 - r) * c + 0.6 * f, c - 1.2 * f, c - 1.2 * f), z=5,
                   facecolor=s.accent, alpha=0.9, lw=0), 1.2)
-  for k in range(7):
-    for a, b in ((((bx + k * c), by), ((bx + k * c), by + 6 * c)), ((bx, by + k * c), (bx + 6 * c, by + k * c))):
-      (p, q) = _rot([a, b], ang, cx, cy)
-      _sketch(ax.plot([p[0], q[0]], [p[1], q[1]], color=marker, lw=1.5, zorder=5.5, solid_capstyle="round")[0], 1.0)
+  for i in range(7):
+    for a, b in (((bx + i * c, by), (bx + i * c, by + 6 * c)), ((bx, by + i * c), (bx + 6 * c, by + i * c))):
+      (p, q) = R([a, b])
+      _sketch(ax.plot([p[0], q[0]], [p[1], q[1]], color=marker, lw=1.5 * f, zorder=5.5, solid_capstyle="round")[0], 1.0)
   for (r, q) in {(0, 0), (1, 4), (3, 0), (5, 5), (0, 3)}:
     assert (r, q) not in plane
-    mx, my = bx + q * c + c / 2, by + (5 - r) * c + c / 2
+    mx, my, h = bx + q * c + c / 2, by + (5 - r) * c + c / 2, 1.5 * f
     for d in (1, -1):
-      (p, q2) = _rot([(mx - 1.5, my - d * 1.5), (mx + 1.5, my + d * 1.5)], ang, cx, cy)
-      _sketch(ax.plot([p[0], q2[0]], [p[1], q2[1]], color=marker, lw=1.6, zorder=5.5)[0], 0.6)
+      (p, q2) = R([(mx - h, my - d * h), (mx + h, my + d * h)])
+      _sketch(ax.plot([p[0], q2[0]], [p[1], q2[1]], color=marker, lw=1.6 * f, zorder=5.5)[0], 0.6)
   # a coin for a heat sink, taped down; masking tape on two corners
-  ccx, ccy = _rot([(w / 2 - 10, -w / 2 + 11)], ang, cx, cy)[0]
-  ax.add_patch(Circle((ccx, ccy), 7, facecolor="#cfd3da", edgecolor="#9aa0aa", lw=1.6, zorder=6))
-  ax.add_patch(Circle((ccx, ccy), 5.4, facecolor="none", edgecolor="#aeb3bc", lw=1.0, zorder=6))
-  def strip(x, y, a, L, wd=5.5, z=7):
-    pts = [(-L / 2, -wd / 2)] + [(L / 2 + (0.6 if k % 2 else 0), -wd / 2 + k * wd / 6) for k in range(7)] + \
-          [(-L / 2 - (0.6 if k % 2 else 0), wd / 2 - k * wd / 6) for k in range(7)]
+  ccx, ccy = R([(w / 2 - 10 * f, -w / 2 + 11 * f)])[0]
+  ax.add_patch(Circle((ccx, ccy), 7 * f, facecolor="#cfd3da", edgecolor="#9aa0aa", lw=1.6, zorder=6))
+  ax.add_patch(Circle((ccx, ccy), 5.4 * f, facecolor="none", edgecolor="#aeb3bc", lw=1.0, zorder=6))
+  def strip(x, y, a, L, wd=5.5 * f, z=7):
+    j = 0.6 * f
+    pts = [(-L / 2, -wd / 2)] + [(L / 2 + (j if i % 2 else 0), -wd / 2 + i * wd / 6) for i in range(7)] + \
+          [(-L / 2 - (j if i % 2 else 0), wd / 2 - i * wd / 6) for i in range(7)]
     _poly(ax, _rot(pts, a, x, y), z=z, facecolor=tape, alpha=0.88, lw=0)
-  strip(ccx, ccy, ang + 30, 22)
+  strip(ccx, ccy, ang + 30, 22 * f)
   for (u, v, a) in ((-w / 2, w / 2, ang - 45), (w / 2, w / 2, ang + 45)):
-    px_, py_ = _rot([(u, v)], ang, cx, cy)[0]
-    strip(px_, py_, a, 16)
+    strip(*R([(u, v)])[0], a, 16 * f)
+  return R([(bx + 3 * c, by + 3 * c)])[0]
+
+
+def _takeoff(ax, s, start, tail, color, z=6.5):
+  """The flight: a dashed rising curve from start to the plane's tail, flat at first, then lifting."""
+  import numpy as np
+  (x0, y0), (x1, y1) = start, tail
+  t = np.linspace(0, 1, 90)
+  c1, c2 = (x0 + (x1 - x0) * 0.45, y0 + (y1 - y0) * 0.02), (x0 + (x1 - x0) * 0.7, y0 + (y1 - y0) * 0.75)
+  px = (1 - t) ** 3 * x0 + 3 * (1 - t) ** 2 * t * c1[0] + 3 * (1 - t) * t ** 2 * c2[0] + t ** 3 * x1
+  py = (1 - t) ** 3 * y0 + 3 * (1 - t) ** 2 * t * c1[1] + 3 * (1 - t) * t ** 2 * c2[1] + t ** 3 * y1
+  _sketch(ax.plot(px, py, color=color, lw=2.0, ls=(0, (4, 3)), zorder=z, solid_capstyle="round")[0], 0.5)
+  ax.add_patch(Circle((x0, y0), 1.0, facecolor=color, lw=0, zorder=z))
+
+
+def takeoff(variant="1"):
+  """H: G's cardboard TPU with D's paper airplane taking off from the board doodled on it.
+  1: on the blueprint surface. 2: on squared paper, the chip smaller and the plane bigger."""
+  if variant == "1":
+    fig, ax, s = pk.cover_canvas("blueprint")
+    start = _cardboard_chip(ax, s, 52, 42, 52)
+    tail, L, ang = (104, 60), 36, 28
+  else:
+    fig, ax, s = pk.cover_canvas("paper")
+    _notebook(ax, s)
+    start = _cardboard_chip(ax, s, 46, 40, 46)
+    tail, L, ang = (98, 56), 46, 28
+  _takeoff(ax, s, start, tail, s.ink)
+  _paper_airplane(ax, s, *tail, L, ang, z=8)
+  return fig
+
+
+def cardboard():
+  """G: a TPU made at the kitchen table: cardboard, tape, marker, a coin for a heat sink."""
+  fig, ax, s = pk.cover_canvas("blueprint")
+  _cardboard_chip(ax, s, 80, 44, 56)
   return fig
 
 if __name__ == "__main__" and "--mem" in sys.argv:
@@ -573,6 +623,11 @@ if __name__ == "__main__" and "--ideas" in sys.argv:
     print(pk.contact_sheet(paths, os.path.join(FIG, "cover_ideas_sheet.png"), title=TITLE))
   finally:
     del mod.chr
+  sys.exit(0)
+
+if __name__ == "__main__" and "--takeoff" in sys.argv:
+  paths = [pk.save_cover(takeoff(v), os.path.join(FIG, f"cover_takeoff_h{v}.png")) for v in "12"]
+  print(pk.contact_sheet(paths, os.path.join(FIG, "cover_takeoff_sheet.png"), title=TITLE, letters=False))
   sys.exit(0)
 
 if __name__ == "__main__" and "--one" in sys.argv:
