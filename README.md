@@ -79,7 +79,7 @@ step 5).
 Numbers: `analysis/post_numbers.py` -> docs/results.md. Figures: `analysis/post_figs.py` and
 `analysis/cover.py --one` -> docs/figures/. The two run scripts are records of what ran on the
 runtime; the probe and bench queues they start afterwards were removed in the trim
-([docs/trim.md](docs/trim.md)). Working notes, the review records and runs the post does not cite
+([archive/research-post/trim.md](archive/research-post/trim.md)). Working notes, the review records and runs the post does not cite
 (kept for [docs/upstream.md](docs/upstream.md)) are in [archive/research-post/](archive/research-post/).
 
 ## Development

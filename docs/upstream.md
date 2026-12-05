@@ -4,7 +4,7 @@ Gate B priority (user, 2026-12-03): U6 as a PR (now branch commit fcafb7aa), U1 
 PR if ours works, U2 as a design issue later, U4 as a vllm-tpu issue. Filed 2026-12-05: google/tunix#3601-#3605 (see the table).
 
 Found during this run. Runs named below (`e1a_v2_*`, `pq_*`) and `analysis/decode_overhead.md`
-are under `archive/research-post/upstream-evidence/` since the trim (docs/trim.md); the rest is
+are under `archive/research-post/upstream-evidence/` since the trim (archive/research-post/trim.md); the rest is
 in the tree. Each entry: project and version, what happens,
 where, the workaround here, whether it still reproduces upstream, and a proposed fix.
 

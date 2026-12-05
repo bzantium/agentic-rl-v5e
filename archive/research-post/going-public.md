@@ -1,8 +1,27 @@
-# Going public: scan and commands (2026-12-05)
+# Going public: scan, rewrite and recreate (2026-12-05)
 
-Prepared for the owner's decision. Nothing here has been pushed with force and the repository is
-still private. The post (scheduled 2026-12-09 15:00 KST) links `docs/results.md`, the README's
-Reproduce section and `patches/tunix/0002`, `0003`; those links 404 until the repo is public.
+Record of how the repository was cleaned before going public. Done on 2026-12-05 with the owner's
+approval: history rewritten, the old private repository deleted and recreated under the same name
+(private) with only the rewritten `main`. **Still to do: the public flip and the About box (step 6
+below), on the owner's final go.** The post (scheduled 2026-12-09 15:00 KST) links
+`docs/results.md`, the README's Reproduce section and `patches/tunix/0002`, `0003`; those links
+404 until the repo is public.
+
+## Outcome
+
+- Rewritten from the GitHub main after trim PR #3 (old SHA e2ecda7, new d88cd62). Every commit ID
+  changed; PR merge commits included. Old PRs #1 to #3 went with the old repository.
+- Before deleting, a full backup of the old repository (mirror clone with all refs, the PR list,
+  PR bodies, comments, reviews, commits and files as JSON, repo settings) was saved outside the
+  repo, in `~/project/agentic-rl-v5e-backup-2026-12-05/` and the session scratchpad.
+- Recreated private with issues on and wiki off, `main` pushed as the default branch. Checked: the
+  README renders with its `#reproduce` anchor, the three files the post links exist at the same
+  paths, relative links in README and docs/results.md resolve, external links return 200 (the
+  post's own URL 404s until its date).
+- The old local checkout was moved to `~/project/agentic-rl-v5e-old-2026-12-05` (it keeps the old
+  history, `.venv` and `.cache`); `~/project/agentic-rl-v5e` is a fresh clone with the noreply
+  `user.email`.
+- Rescan of the rewritten history (also for the employer's domain): clean, same findings as below.
 
 ## What was found
 
@@ -53,7 +72,10 @@ unique blob in history plus commit metadata and messages. Rerun step 2 right bef
 - No blob over 5 MB in history.
 - gitleaks is not installed here; run `gitleaks git .` too if it is available.
 
-## Commands for the owner (in order)
+## Commands
+
+Steps 1 to 5 were done on 2026-12-05 by the recreate route in step 4 (so steps 1 and 3 were not
+needed); step 6 waits for the owner.
 
 1. Delete the merged branches so they are not pushed back with old SHAs:
 
@@ -105,8 +127,8 @@ unique blob in history plus commit metadata and messages. Rerun step 2 right bef
    ```bash
    gh repo edit bzantium/agentic-rl-v5e --visibility public --accept-visibility-change-consequences
    gh repo edit bzantium/agentic-rl-v5e --homepage https://bzantium.github.io/posts/agentic-rl-v5e/ \
-     --description "Google's Tunix + Gemma 4 agentic RL recipe on one 16 GB TPU v5e chip" \
-     --add-topic tpu --add-topic jax --add-topic tunix --add-topic reinforcement-learning
+     --description "Google's Tunix + Gemma 4 agentic RL recipe (Plane Strike), run on one 16 GB TPU v5e chip from Colab Pro" \
+     --add-topic tpu --add-topic jax --add-topic tunix --add-topic reinforcement-learning --add-topic gemma
    ```
 
 ## Optional, not done
