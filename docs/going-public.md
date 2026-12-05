@@ -25,7 +25,7 @@ Reproduce section and `patches/tunix/0002`, `0003`; those links 404 until the re
 
 - a mailmap: personal email -> `Minho Ryu <19511788+bzantium@users.noreply.github.com>` (the
   GitHub display name; author and committer dates are kept by filter-repo);
-- `--replace-text` and `--replace-message` with two literal rules: the email address -> the noreply
+- `--replace-text` and `--replace-message` with two literal rules: the personal address -> the noreply
   address, and the real home directory -> `~`.
 
 The rule files and the script are outside the repo (they contain the address):
@@ -34,11 +34,12 @@ scratchpad is gone, recreate them from the two rules above.
 
 ## Scan of the rewritten history
 
-All branches, every unique blob in history plus commit metadata and messages:
+Dry run of step 2 below on 2026-12-05 (GitHub main at this file's commit): all branches, every
+unique blob in history plus commit metadata and messages. Rerun step 2 right before pushing.
 
 - `git log --all --format='%an %ae %cn %ce' | sort -u`: only `Minho Ryu` with the noreply address,
   and `GitHub noreply@github.com` as committer of the two PR merges.
-- email, the personal address's local part, a real `/home/<name>` or `/Users/<name>` path: none.
+- the personal address (in any form), a real `/home/<name>` or `/Users/<name>` path: none.
 - Token shapes `AIza`, `ghp_`, `gho_`, `ghu_/ghs_/ghr_`, `sk-`, `xox?-`, `hf_`, `AKIA`, JWTs
   (Colab runtime tokens), `BEGIN ... PRIVATE KEY`, service-account JSON, `cloudflare`: none.
 - Remaining hits, all reviewed and harmless:
@@ -75,7 +76,7 @@ All branches, every unique blob in history plus commit metadata and messages:
    ```
 
 4. **Old PR refs.** GitHub keeps `refs/pull/1/head` and `refs/pull/2/head` read-only, so PRs #1 and
-   #2 keep showing the old commits (with the email address in their author lines and `.patch`
+   #2 keep showing the old commits (with the personal address in their author lines and `.patch`
    views) after the push. Two ways out:
    - recommended, since the repo has no stars, forks, issues or releases: delete and recreate it,
      then push the rewritten history to the empty repo (the two PR pages are lost):
