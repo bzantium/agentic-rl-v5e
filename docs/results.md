@@ -30,7 +30,7 @@ Raw folders by runtime (tags as in [inventory.md](inventory.md)):
 | runtime tag | dates (UTC) | results |
 |---|---|---|
 | vr-dff3 | 2026-12-03 morning | `results/probe/` P0 to P4 logs, `results/raw/e1e_naive` |
-| vr-dff3 to a7 | 2026-12-03 11:27 to 15:26 | `e1e_naive_latest`, `e1e_naive_latest_try2_host_oom`, `e1e2_d2d_8x8` (vLLM time-sharing attempts; runtimes in docs/journal.md) |
+| vr-dff3 to a7 | 2026-12-03 11:27 to 15:26 | `e1e_naive_latest`, `e1e_naive_latest_try2_host_oom`, `e1e2_d2d_8x8` (vLLM time-sharing attempts; runtimes in archive/research-post/journal.md) |
 | a7 | 2026-12-03 14:42 to 2026-12-04 14:44 | `e1a_v2_*`, `spd_v2_*`, `p4b_split_run`, `latest_probes`, `p5_startup`, `p6_vanilla_v2`, `ple_host_bench*`, `e3a_v2`, `e3ap_v2` steps 0-89 |
 | b1 | 2026-12-04 14:46 to 20:16 | `e3ap_v2` steps 90-99, `e5_base`, `e5_final`, `pq_*` |
 
@@ -67,7 +67,7 @@ post cites neither.
 
 The file is the output of `python analysis/lora_delta.py <E3a checkpoint dir> 5 10`. The E3a checkpoints
 stayed on the author's machine and are not in the repo, so this row cannot be recomputed from a clone.
-The post's "entries of A around 1e-2" is an order-of-magnitude estimate (docs/journal.md, 2026-12-04).
+The post's "entries of A around 1e-2" is an order-of-magnitude estimate (archive/research-post/journal.md, 2026-12-04).
 
 ### E3a': 100 steps, fp32 LoRA master, lr 3e-5 (results/raw/e3ap_v2)
 
@@ -127,9 +127,9 @@ boards 32 (seeds 10000000-10000031): adapter better on 29, worse on 1, tied 2
 
 | run | last step reached | crash text | cause | source |
 |---|---:|---|---|---|
-| pq_r1 | step 0 done | none | killed by the host-RAM guard in step 1, at the xprof trace stop (host RAM ran out); step 0 is kept | results/raw/pq_r1/events.jsonl; docs/journal.md, b1 probes |
-| pq_r4 | none done | none | Colab runtime lost during step 0 (a Colab-side reclaim, not memory); no step finished | results/raw/pq_r4/events.jsonl; docs/inventory.md, docs/journal.md |
-| e1e_naive_latest_try2_host_oom | none done | none | vLLM time-sharing attempt: host RAM ran out at the first switch to training (vLLM weights parked on host next to the base); guard killed the trainer; the vLLM path was dropped | results/raw/e1e_naive_latest_try2_host_oom/events.jsonl; hostguard.log in the run dir, docs/journal.md |
+| pq_r1 | step 0 done | none | killed by the host-RAM guard in step 1, at the xprof trace stop (host RAM ran out); step 0 is kept | results/raw/pq_r1/events.jsonl; archive/research-post/journal.md, b1 probes |
+| pq_r4 | none done | none | Colab runtime lost during step 0 (a Colab-side reclaim, not memory); no step finished | results/raw/pq_r4/events.jsonl; docs/inventory.md, archive/research-post/journal.md |
+| e1e_naive_latest_try2_host_oom | none done | none | vLLM time-sharing attempt: host RAM ran out at the first switch to training (vLLM weights parked on host next to the base); guard killed the trainer; the vLLM path was dropped | results/raw/e1e_naive_latest_try2_host_oom/events.jsonl; hostguard.log in the run dir, archive/research-post/journal.md |
 | spd_v2_c64_b8192 | none done | HLO temporaries 16.37G > 15.75G | out of HBM in step 0: an 8,192-token prefill budget does not fit beside the 5 GiB KV pool and the shared weights; 4,096 is the largest that fits | results/raw/spd_v2_c64_b8192/events.jsonl; error.txt in the run dir |
 <!-- /AUTO:post -->
 
@@ -139,11 +139,11 @@ Hand-written; each line names its record.
 
 | what | number | source |
 |---|---|---|
-| LoRA actor + vLLM rollout, real-weight init: vLLM weight load fails at `language_model.layers.26.mlp.down_proj.weight` | 22 MB HBM free, actor holding 8.71 GiB | docs/journal.md "Round 2" (run logs lost with runtime vr-dff3) |
-| same with Tunix `offload_to_cpu=True` | same tensor, same failure; Tunix skips vLLM offload (`rl_cluster.py` TODO) | docs/journal.md "Round 2" |
+| LoRA actor + vLLM rollout, real-weight init: vLLM weight load fails at `language_model.layers.26.mlp.down_proj.weight` | 22 MB HBM free, actor holding 8.71 GiB | archive/research-post/journal.md "Round 2" (run logs lost with runtime vr-dff3) |
+| same with Tunix `offload_to_cpu=True` | same tensor, same failure; Tunix skips vLLM offload (`rl_cluster.py` TODO) | archive/research-post/journal.md "Round 2" |
 | turn-taking (base parked on host, vLLM weights swapped out), pinned stack: `switch:to_train` | 6.30 s (KV free 0.003 + vLLM weights to host 3.85 + base to chip 2.45) | results/raw/e1e_naive/events.jsonl |
 | then the train step | RESOURCE_EXHAUSTED, about 18 GB of HLO temporaries against 15.75 GiB | results/raw/e1e_naive/events.jsonl (`crash`) |
 | module-level `nnx.jit` LoRA gradient step at 2,048 tokens, latest stack | 18.66 GB temporaries (OOM); 3.25 GiB with the module donated | results/raw/latest_probes/p2_p4b_c2048_results.txt |
 | turn-taking on the latest stack with the copy removed (donated step, 2-game test): first switch | trainer RSS 37.0 to 45.6 GB, MemAvailable 142 MiB, killed by the host guard | results/raw/e1e_naive_latest_try2_host_oom/hostguard.log, hostmon.log |
-| vanilla_v2 first engine step on v5e | PydanticSerializationError in Tokamax's autotuning cache-miss log (no entry for TPU v5 lite); fixed by patch 0001 | docs/journal.md "Legacy vanilla out; vanilla_v2 first", patches/tunix/0001 |
-| Colab runtime losses on 2026-12-03 | three between 12:35 and 13:44 UTC; the main run spans runtimes a7 and b1 | docs/journal.md "Runtime lost" sections, docs/inventory.md |
+| vanilla_v2 first engine step on v5e | PydanticSerializationError in Tokamax's autotuning cache-miss log (no entry for TPU v5 lite); fixed by patch 0001 | archive/research-post/journal.md "Legacy vanilla out; vanilla_v2 first", patches/tunix/0001 |
+| Colab runtime losses on 2026-12-03 | three between 12:35 and 13:44 UTC; the main run spans runtimes a7 and b1 | archive/research-post/journal.md "Runtime lost" sections, docs/inventory.md |

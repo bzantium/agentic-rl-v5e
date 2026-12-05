@@ -225,7 +225,7 @@ class Events:
   def install_stop_rule(self, rl_engine, games_path, seed_offset, batch_size, games_per_step,
                         min_steps=30,
                         window=10, lookback=15, min_gain=0.02, target=0.90):
-    """The E3 stopping rule (docs/plan.md, fixed before E3): from `min_steps` on, stop when the
+    """The E3 stopping rule (archive/research-post/plan.md, fixed before E3): from `min_steps` on, stop when the
     `window`-step moving average of the training win rate rose less than `min_gain` over the last
     `lookback` steps, or reached `target`. The hard cap is --num_steps.
 

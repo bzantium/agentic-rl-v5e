@@ -239,7 +239,7 @@ def lora_delta():
           "",
           "The file is the output of `python analysis/lora_delta.py <E3a checkpoint dir> 5 10`. The E3a checkpoints",
           "stayed on the author's machine and are not in the repo, so this row cannot be recomputed from a clone.",
-          "The post's \"entries of A around 1e-2\" is an order-of-magnitude estimate (docs/journal.md, 2026-12-04)."]
+          "The post's \"entries of A around 1e-2\" is an order-of-magnitude estimate (archive/research-post/journal.md, 2026-12-04)."]
 
 
 def layouts():
@@ -268,12 +268,12 @@ def learning_detail(rows):
 def failures():
   cause = {
     "pq_r1": ("killed by the host-RAM guard in step 1, at the xprof trace stop (host RAM ran out); step 0 is kept",
-              "docs/journal.md, b1 probes"),
+              "archive/research-post/journal.md, b1 probes"),
     "pq_r4": ("Colab runtime lost during step 0 (a Colab-side reclaim, not memory); no step finished",
-              "docs/inventory.md, docs/journal.md"),
+              "docs/inventory.md, archive/research-post/journal.md"),
     "e1e_naive_latest_try2_host_oom": ("vLLM time-sharing attempt: host RAM ran out at the first switch to training "
                                        "(vLLM weights parked on host next to the base); guard killed the trainer; "
-                                       "the vLLM path was dropped", "hostguard.log in the run dir, docs/journal.md"),
+                                       "the vLLM path was dropped", "hostguard.log in the run dir, archive/research-post/journal.md"),
     "spd_v2_c64_b8192": ("out of HBM in step 0: an 8,192-token prefill budget does not fit beside the 5 GiB KV pool "
                          "and the shared weights; 4,096 is the largest that fits", "error.txt in the run dir"),
   }

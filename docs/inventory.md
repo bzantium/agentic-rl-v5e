@@ -2,7 +2,7 @@
 
 Written before the post was outlined, after the owner's decision that no more runs happen
 (Colab compute units used up). Every result that exists is listed with its file, run tag, what it
-measures and how often it was measured. The second table lists what docs/plan.md planned that has
+measures and how often it was measured. The second table lists what archive/research-post/plan.md planned that has
 no data; none of it appears in the post. All runs are on one Colab TPU v5e-1 (15.75 GiB HBM,
 47 GB host RAM), Gemma 4 E2B, Tunix main at 9fab9073 plus the patches in `patches/tunix/`.
 
