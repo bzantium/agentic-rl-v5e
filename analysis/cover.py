@@ -179,9 +179,10 @@ def one_chip(mem=None):
     cx, cy = 12 + (i % 4) * 14, 20 + (1 - i // 4) * 16
     ax.add_patch(FancyBboxPatch((cx, cy), 11, 11, boxstyle="round,pad=0,rounding_size=1",
                                 facecolor="none", edgecolor=s.ink2, lw=1.2, ls=(0, (3, 2)), alpha=0.6, zorder=2))
-  left, right = {"replace": ("256 GB", "16 GB"), "mult": ("8 × 32 GB", "1 × 16 GB")}.get(mem, ("v6e-8", "v5e-1"))
+  left, right = {"replace": ("256 GB", "16 GB"), "mult": ("8 × 32 GB", "1 × 16 GB"), "times": ("v6e × 8", "v5e × 1")}.get(mem, ("v6e-8", "v5e-1"))
   size = 34 if mem == "mult" else 46
-  t_left = ax.text(12, 60.5 if mem == "sub" else 58, left, fontsize=size, weight="bold", color=s.ink2, fontfamily=pk.SANS, ha="left", va="bottom", alpha=0.75)
+  centered = mem in ("sub", "times")
+  t_left = ax.text(12 + (3 * 14 + 11) / 2 if centered else 12, 60.5 if centered else 58, left, fontsize=size, weight="bold", color=s.ink2, fontfamily=pk.SANS, ha="center" if centered else "left", va="bottom", alpha=0.75)
   ax.annotate("", xy=(88, 32), xytext=(72, 32), arrowprops=dict(arrowstyle="-|>", color=s.ink, lw=2.2, mutation_scale=22), zorder=3)
   # v5e-1: one chip, package with pins, a die with the game board, two memory stacks
   x, y, w = 100, 12, 40
@@ -208,8 +209,8 @@ def one_chip(mem=None):
       ax.add_patch(Rectangle((dx + 2 + i * c + 0.4, dy + 2 + (5 - j) * c + 0.4), c - 0.8, c - 0.8,
                              facecolor=s.accent if on else pk.shade(s.bg, -0.2), lw=0, zorder=5))
   pk.cover_label(ax, s, x + 5, y + 4, "the game it learns", size=9, color=s.ink)
-  t_right = ax.text(x - 3, 60.5 if mem == "sub" else 58, right, fontsize=size, weight="bold", color=s.ink, fontfamily=pk.SANS, ha="left", va="bottom")
-  if mem == "sub":
+  t_right = ax.text(x + w / 2 if centered else x - 3, 60.5 if centered else 58, right, fontsize=size, weight="bold", color=s.ink, fontfamily=pk.SANS, ha="center" if centered else "left", va="bottom")
+  if mem in ("sub", "times"):
     r = fig.canvas.get_renderer(); inv = ax.transData.inverted()
     for t, label, color, alpha in ((t_left, "256 GB", s.ink2, 0.75), (t_right, "16 GB", s.ink, 1.0)):
       bb = t.get_window_extent(r); (x0, _), (x1, _) = inv.transform([(bb.x0, 0), (bb.x1, 0)])
@@ -222,7 +223,8 @@ if __name__ == "__main__" and "--mem" in sys.argv:
   b = pk.save_cover(one_chip("sub"), os.path.join(FIG, "cover_one_chip_mem_sub.png"))
   c = pk.save_cover(one_chip("replace"), os.path.join(FIG, "cover_one_chip_mem.png"))
   d = pk.save_cover(one_chip("mult"), os.path.join(FIG, "cover_one_chip_mult.png"))
-  print(pk.contact_sheet([b, c, d], os.path.join(FIG, "cover_mem_sheet.png"), cols=3, title=["B chips + memory", "C 256 GB to 16 GB", "D 8 x 32 GB to 1 x 16 GB"]))
+  e = pk.save_cover(one_chip("times"), os.path.join(FIG, "cover_one_chip_times.png"))
+  print(pk.contact_sheet([b, e], os.path.join(FIG, "cover_mem_sheet.png"), cols=2, title=["B v6e-8, v5e-1", "E v6e x 8, v5e x 1"]))
 
 if __name__ == "__main__" and "--one" in sys.argv:
   print(pk.save_cover(one_chip("sub"), os.path.join(FIG, "cover_one_chip.png")))
